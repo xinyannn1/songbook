@@ -2,6 +2,7 @@ import './style.css';
 import * as db from './db.js';
 import { indexSong, parseQuery, matchSong } from './search.js';
 import { isYouTube, fetchInfo, guessSong } from './yt.js';
+import { ARTISTS, TITLE_AKA, PACK2 } from './presets.js';
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -80,6 +81,25 @@ async function init() {
     }));
     if (add.length) { await db.putMany(add); songs.push(...add); }
     try { localStorage.setItem('sb.enka1', '1'); } catch {}
+  }
+  if (!localStorage.getItem('sb.pack2')) {
+    // 加入 14 位歌手的代表作；歌本裡已有的歌只補上空白的 MV 連結
+    const byKey = new Map(songs.map(x => [x.title + '|' + x.artist, x]));
+    const now = Date.now(), changed = [];
+    PACK2.forEach(([title, artist, vid], i) => {
+      const url = 'https://www.youtube.com/watch?v=' + vid;
+      const old = byKey.get(title + '|' + artist);
+      if (old) { if (!old.mv) { old.mv = url; changed.push(old); } return; }
+      const m = ARTISTS[artist];
+      const s = indexSong({
+        id: uid(), title, artist, gender: m.gender, aka: [TITLE_AKA[title], m.zh !== artist ? m.zh : ''].filter(Boolean).join(' '),
+        lang: '日文', genre: m.genre, tags: m.genre === '演歌' ? ['日本演歌'] : [], status: 'want', key: 0,
+        mv: url, karaoke: '', high: '', low: '', passaggio: '', notes: '', lyrics: '', createdAt: now - 20000 - i, updatedAt: now - 20000 - i,
+      });
+      songs.push(s); changed.push(s);
+    });
+    if (changed.length) await db.putMany(changed);
+    try { localStorage.setItem('sb.pack2', '1'); } catch {}
   }
   db.persist();
   $('#fSort').value = state.sort;
