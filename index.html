@@ -20,6 +20,7 @@
     <div><h1>我的歌本</h1><p id="count" class="sub">載入中…</p></div>
   </div>
   <div class="hbtns">
+  <button id="btnReq" class="icon-btn" aria-label="觀眾點歌" hidden><svg viewBox="0 0 24 24"><path d="M5 5h14v10H9l-4 4z"/><path d="M12 8v4M10 10h4"/></svg><span id="reqBadge" class="badge" hidden></span></button>
   <button id="btnQR" class="icon-btn" aria-label="觀眾 QR Code"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 19h1M19 14h1"/></svg></button>
   <button id="btnSetlist" class="icon-btn" aria-label="今日歌單"><svg viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M19 15v-9l2 1" /><circle cx="17.5" cy="16.5" r="2"/></svg><span id="slBadge" class="badge" hidden></span></button>
   <button id="btnSettings" class="icon-btn" aria-label="設定與備份"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg></button>
@@ -44,6 +45,7 @@
       <option value="status">熟練度</option>
       <option value="stale">最久沒唱</option>
       <option value="played">最常唱</option>
+      <option value="requested">最常被點</option>
     </select>
   </div>
 </div>
@@ -167,6 +169,21 @@
       <button type="button" class="btn" id="pfAdd">＋ 新增連結</button>
       <p class="hint">可以放 Instagram、YouTube、Facebook，或街口支付、LINE Pay、PayPal 的收款連結。</p>
     </section>
+    <section class="grp" id="pubGrp" hidden>
+      <h3>公開歌本與線上點歌</h3>
+      <div id="pubOut">
+        <p class="hint">用 Google 帳號登入後，可以把歌本發布成公開網頁，觀眾掃 QR Code 就能看歌單、線上點歌。</p>
+        <button type="button" class="btn primary" id="pubLogin">用 Google 登入</button>
+      </div>
+      <div id="pubIn" hidden>
+        <p class="hint">已登入：<span id="pubWho"></span> <button type="button" class="text-btn" id="pubLogout">登出</button></p>
+        <label class="check"><input type="checkbox" id="pubSkipWant"> 不公開「想學」的歌</label>
+        <div class="btnrow"><button type="button" class="btn primary" id="pubBtn">發布公開歌本</button></div>
+        <label class="check" id="pubOpenRow" hidden><input type="checkbox" id="pubOpen"> 開放點歌（關掉後觀眾只能看，不能點）</label>
+        <div id="pubLink" hidden><p class="hint">觀眾連結：<span id="pubUrl"></span></p><button type="button" class="btn" id="pubCopy">複製連結</button></div>
+      </div>
+      <p class="hint" id="pubMsg"></p>
+    </section>
     <section class="grp">
       <h3>備份</h3>
       <p class="hint">歌本只存在這台裝置的瀏覽器裡。換手機或清除瀏覽資料前，請先匯出備份。</p>
@@ -189,6 +206,18 @@
     </section>
   </div>
 </div>
+
+<!-- Requests inbox -->
+<div id="inbox" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="inTitle">
+  <div class="sheet-body">
+    <div class="sheet-head"><span></span><h2 id="inTitle">觀眾點歌</h2><button type="button" class="text-btn strong" data-close>完成</button></div>
+    <p class="sl-sum" id="inSum"></p>
+    <ol class="sl-list" id="inList"></ol>
+    <div class="btnrow"><button type="button" class="btn" id="inClear">全部清除</button></div>
+  </div>
+</div>
+
+<div id="aud" class="aud" hidden></div>
 
 <!-- Setlist -->
 <div id="setlist" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="slTitle">

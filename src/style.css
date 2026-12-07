@@ -213,3 +213,27 @@ textarea.mono,.ch-row,.ch-lyr.mono{font-family:ui-monospace,"SF Mono",Menlo,Cons
 .qr-code svg{width:100%;height:100%}
 .qr-url{margin:0;opacity:.7;font-size:14px;overflow-wrap:anywhere;max-width:90vw}
 .qr-empty{color:#333;font-size:16px;padding:20px;margin:0}
+
+/* ---------- 點歌 ---------- */
+.check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}
+.check input{width:22px;height:22px;accent-color:var(--accent)}
+#pubUrl{overflow-wrap:anywhere;color:var(--ink)}
+.in-item{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 8px 8px 14px}
+.in-main b{display:block;font-size:17px}
+.in-main small{color:var(--mute);font-size:13px}
+.in-main p{margin:4px 0 0;font-size:14px;color:var(--ink);background:var(--panel2);border-radius:8px;padding:4px 8px}
+body.aud-mode>header.top,body.aud-mode>.searchbar,body.aud-mode>#list,body.aud-mode>.fab{display:none}
+body.aud-mode{padding-bottom:24px}
+.aud{max-width:760px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 16px 16px}
+.aud-head h1{font-size:clamp(28px,7vw,40px)}
+.aud-state{color:var(--mint);margin:6px 0 10px;font-size:15px}
+.aud-state.closed{color:var(--mute)}
+.aud-links{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.aud-links a{text-decoration:none;color:var(--ink)}
+.aud-list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.aud-song{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 10px 10px 14px}
+.aud-song b{display:block;font-size:17px}
+.aud-song small{color:var(--mute);font-size:13px}
+.aud-song .btn{flex:none}
+.aud-loading{text-align:center;color:var(--mute);padding:40px 0;list-style:none}
+#audReqT{margin:0 0 12px;font-size:18px}

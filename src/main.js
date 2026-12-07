@@ -5,6 +5,8 @@ import { isYouTube, fetchInfo, guessSong } from './yt.js';
 import { ARTISTS, TITLE_AKA, PACK2, PACK3 } from './presets.js';
 import { KEYS, transposeKey } from './chords.js';
 import { initBusker, inSetlist, toggleSetlist, openStage, fmtDur, parseDur } from './busker.js';
+import { initLive } from './live.js';
+import { startAudience } from './audience.js';
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -154,6 +156,7 @@ function filtered() {
     artist: (a, b) => (a.s.artist || '').localeCompare(b.s.artist || '', 'zh-Hant-TW-u-co-zhuyin'),
     status: (a, b) => (order[a.s.status] ?? 9) - (order[b.s.status] ?? 9),
     stale: (a, b) => (a.s.lastPlayed || 0) - (b.s.lastPlayed || 0),
+    requested: (a, b) => (b.s.requestCount || 0) - (a.s.requestCount || 0),
     played: (a, b) => (b.s.playCount || 0) - (a.s.playCount || 0) || (b.s.lastPlayed || 0) - (a.s.lastPlayed || 0),
   }[state.sort] || ((a, b) => b.s.updatedAt - a.s.updatedAt);
   rows.sort((a, b) => (terms.length ? b.score - a.score : 0) || cmp(a, b));
@@ -196,6 +199,7 @@ function render() {
         ${s.genre ? `<span class="pill">${esc(s.genre)}</span>` : ''}
         ${(s.tags || []).map(t => `<span class="pill">#${esc(t)}</span>`).join('')}
         ${s.chords ? '<span class="pill">和弦譜</span>' : ''}${(s.sheets || []).length ? `<span class="pill">譜圖 ${s.sheets.length}</span>` : ''}
+        ${s.requestCount ? `<span class="pill">被點 ${s.requestCount} 次</span>` : ''}
         ${s.playCount ? `<span class="pill">唱過 ${s.playCount} 次 · ${shortDate(s.lastPlayed)}</span>` : ''}
       </div>
       <div class="acts">
@@ -477,7 +481,7 @@ $('#fileImport').addEventListener('change', async e => {
     if (!Array.isArray(list)) throw 0;
     const valid = list.filter(s => s && typeof s.title === 'string' && s.title.trim()).map(s => indexSong({
       id: String(s.id || uid()), title: s.title.trim(), chords: String(s.chords || ''), origKey: String(s.origKey || ''),
-      capo: parseInt(s.capo) || 0, bpm: parseInt(s.bpm) || 0, duration: parseInt(s.duration) || 0, playCount: parseInt(s.playCount) || 0, lastPlayed: +s.lastPlayed || 0,
+      capo: parseInt(s.capo) || 0, requestCount: parseInt(s.requestCount) || 0, bpm: parseInt(s.bpm) || 0, duration: parseInt(s.duration) || 0, playCount: parseInt(s.playCount) || 0, lastPlayed: +s.lastPlayed || 0,
       sheets: Array.isArray(s.sheets) ? s.sheets.filter(x => typeof x === 'string' && x.startsWith('data:image/')) : [], artist: String(s.artist || ''), aka: String(s.aka || ''), gender: GD[s.gender] ? s.gender : '', lang: String(s.lang || ''), genre: String(s.genre || ''),
       tags: Array.isArray(s.tags) ? s.tags.map(String) : [], mv: String(s.mv || ''), karaoke: String(s.karaoke || ''),
       status: ST[s.status] ? s.status : 'want', key: Math.max(-12, Math.min(12, parseInt(s.key) || 0)),
@@ -505,9 +509,18 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   try { navigator.serviceWorker?.register('sw.js').catch(() => {}); } catch {}
 }
 
+const audienceOf = new URLSearchParams(location.search).get('b');
+if (audienceOf) startAudience(audienceOf);
+else {
 initBusker({
   find: id => songs.find(s => s.id === id),
   save: async s => { s.updatedAt = s.updatedAt || Date.now(); indexSong(s); await db.put(s); },
   openSheet, closeSheet, toast, confirm: confirmBox, rerender: () => render(),
 });
+initLive({
+  songs: () => songs, find: id => songs.find(s => s.id === id), inSetlist, toggleSetlist,
+  save: async s => { indexSong(s); await db.put(s); },
+  openSheet, closeSheet, toast, confirm: confirmBox, rerender: () => render(),
+});
 init();
+}

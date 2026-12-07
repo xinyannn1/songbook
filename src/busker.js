@@ -270,7 +270,8 @@ function bindProfile() {
 function bindQR() {
   let cur = 0;
   const show = () => {
-    const links = profile.links.filter(l => /^https?:\/\//.test(l.url));
+    const pub = ls.get('sb.pubUrl', '');
+    const links = [...(pub ? [{ type: '點歌', url: pub }] : []), ...profile.links.filter(l => /^https?:\/\//.test(l.url))];
     $('#qrName').textContent = profile.name || '掃描 QR Code';
     if (!links.length) {
       $('#qrTabs').innerHTML = ''; $('#qrUrl').textContent = '';
