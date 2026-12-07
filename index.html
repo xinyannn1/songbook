@@ -22,7 +22,7 @@
   <div class="hbtns">
   <button id="btnReq" class="icon-btn" aria-label="觀眾點歌" hidden><svg viewBox="0 0 24 24"><path d="M5 5h14v10H9l-4 4z"/><path d="M12 8v4M10 10h4"/></svg><span id="reqBadge" class="badge" hidden></span></button>
   <button id="btnQR" class="icon-btn" aria-label="觀眾 QR Code"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 19h1M19 14h1"/></svg></button>
-  <button id="btnSetlist" class="icon-btn" aria-label="今日歌單"><svg viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M19 15v-9l2 1" /><circle cx="17.5" cy="16.5" r="2"/></svg><span id="slBadge" class="badge" hidden></span></button>
+  <button id="btnSetlist" class="icon-btn" aria-label="歌單"><svg viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M19 15v-9l2 1" /><circle cx="17.5" cy="16.5" r="2"/></svg><span id="slBadge" class="badge" hidden></span></button>
   <button id="btnSettings" class="icon-btn" aria-label="設定與備份"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg></button>
   </div>
 </header>
@@ -64,7 +64,7 @@
     </div>
     <div class="btnrow ed-actions" id="edActions" hidden>
       <button type="button" class="btn" id="edStage">▶ 演出模式</button>
-      <button type="button" class="btn" id="edSetlist">＋ 加入今日歌單</button>
+
       <span class="hint" id="edStats"></span>
     </div>
 
@@ -94,6 +94,11 @@
         <div class="tagbox" id="tagBox"><input id="tagInput" placeholder="輸入後按 Enter，例如：婚禮、對唱" autocomplete="off" enterkeyhint="done"></div>
         <div class="chips wrap" id="tagSuggest"></div>
       </div>
+    </section>
+
+    <section class="grp" id="edListsGrp" hidden>
+      <h3>加入歌單</h3>
+      <div class="chips wrap" id="edLists"></div>
     </section>
 
     <section class="grp">
@@ -224,9 +229,20 @@
 <div id="setlist" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="slTitle">
   <div class="sheet-body">
     <div class="sheet-head">
-      <span></span><h2 id="slTitle">今日歌單</h2>
+      <span></span><h2 id="slTitle">歌單</h2>
       <button type="button" class="text-btn strong" data-close>完成</button>
     </div>
+    <div class="sl-pickrow">
+      <select id="slPick" aria-label="選擇歌單"></select>
+      <button type="button" class="btn" id="slRename">改名</button>
+      <button type="button" class="btn" id="slCopy">複製</button>
+      <button type="button" class="btn" id="slDel">刪除</button>
+    </div>
+    <form class="sl-namerow" id="slNameRow" hidden>
+      <input id="slName" maxlength="40" placeholder="歌單名稱，例如：週六西門町" aria-label="歌單名稱" autocomplete="off">
+      <button type="button" class="btn" id="slNameCancel">取消</button>
+      <button type="submit" class="btn primary">確定</button>
+    </form>
     <p class="sl-sum" id="slSum"></p>
     <ol class="sl-list" id="slList"></ol>
     <div class="btnrow">

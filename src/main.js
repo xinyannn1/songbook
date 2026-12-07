@@ -4,7 +4,7 @@ import { indexSong, parseQuery, matchSong } from './search.js';
 import { isYouTube, fetchInfo, guessSong } from './yt.js';
 import { ARTISTS, TITLE_AKA, PACK2, PACK3 } from './presets.js';
 import { KEYS, transposeKey } from './chords.js';
-import { initBusker, inSetlist, toggleSetlist, openStage, fmtDur, parseDur, reloadBusker, remapSetlist } from './busker.js';
+import { initBusker, inSetlist, toggleSetlist, openStage, fmtDur, parseDur, reloadBusker, remapSetlist, setlistName, allSetlists, inList, toggleInList } from './busker.js';
 import { initSync, metaChanged } from './sync.js';
 import { initLive } from './live.js';
 import { startAudience } from './audience.js';
@@ -241,7 +241,7 @@ $('#list').addEventListener('click', e => {
   if (act) {
     const id = act.closest('.song').dataset.id;
     if (act.dataset.act === 'stage') openStage(id, inSetlist(id));
-    else { const on = toggleSetlist(id); toast(on ? '已加入今日歌單' : '已移出今日歌單'); render(); }
+    else { const on = toggleSetlist(id); toast(on ? `已加入「${setlistName()}」` : `已移出「${setlistName()}」`); render(); }
     return;
   }
   const c = e.target.closest('.song'); if (c) openEditor(songs.find(s => s.id === c.dataset.id));
@@ -295,10 +295,9 @@ function openEditor(song) {
   form.capo.value = draft.capo || ''; form.bpm.value = draft.bpm || ''; form.duration.value = draft.duration ? fmtDur(draft.duration) : '';
   $('#edActions').hidden = !song;
   if (song) {
-    $('#edSetlist').textContent = inSetlist(song.id) ? '✓ 已在今日歌單' : '＋ 加入今日歌單';
     $('#edStats').textContent = song.playCount ? `唱過 ${song.playCount} 次，上次 ${new Date(song.lastPlayed).toLocaleDateString('zh-TW')}` : '還沒有演唱紀錄';
   }
-  renderThumbs();
+  renderThumbs(); renderEdLists();
   $('#mvHint').textContent = ''; $('#karaokeHint').textContent = '';
   $('#btnDelete').hidden = !song;
   const artists = [...new Set(songs.map(s => s.artist).filter(Boolean))];
@@ -334,9 +333,16 @@ $('#imgInput').addEventListener('change', async e => {
   renderThumbs();
 });
 $('#edStage').addEventListener('click', async () => { const s = await saveForm(); if (s) openStage(s.id, inSetlist(s.id)); });
-$('#edSetlist').addEventListener('click', () => {
-  if (!editing) return; const on = toggleSetlist(editing.id);
-  $('#edSetlist').textContent = on ? '✓ 已在今日歌單' : '＋ 加入今日歌單'; render();
+// 編輯畫面：勾選要加入哪些歌單
+function renderEdLists() {
+  const ls = allSetlists();
+  $('#edListsGrp').hidden = !editing;
+  if (!editing) return;
+  $('#edLists').innerHTML = ls.map(l => { const on = inList(l.id, editing.id); return `<button type="button" class="chip${on ? ' on' : ''}" aria-pressed="${on}" data-l="${esc(l.id)}">${on ? '✓ ' : '＋ '}${esc(l.name)}</button>`; }).join('');
+}
+$('#edLists').addEventListener('click', e => {
+  const b = e.target.closest('[data-l]'); if (!b || !editing) return;
+  toggleInList(b.dataset.l, editing.id); renderEdLists(); render();
 });
 
 function renderStatus() {

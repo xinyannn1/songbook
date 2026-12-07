@@ -21,28 +21,55 @@ export function parseDur(v) {
 }
 
 let ctx;
-let list = ls.get('sb.setlist', []); // [{id, done}]
+// 多個自訂歌單：{ active, lists: [{ id, name, items: [{ id, done }] }] }
+// 舊版只有一個「今日歌單」（sb.setlist），第一次載入時轉成新格式
+function loadStore() {
+  let s = ls.get('sb.setlists', null);
+  if (!s || !Array.isArray(s.lists) || !s.lists.length) s = { active: 'today', lists: [{ id: 'today', name: '今日歌單', items: ls.get('sb.setlist', []) }] };
+  s.lists.forEach(l => { l.name = String(l.name || '未命名歌單'); l.items = (Array.isArray(l.items) ? l.items : []).filter(x => x && x.id); });
+  if (!s.lists.some(l => l.id === s.active)) s.active = s.lists[0].id;
+  return s;
+}
+let store = loadStore();
+const cur = () => store.lists.find(l => l.id === store.active);
+let list = cur().items;
 const metaEvt = () => dispatchEvent(new Event('sb-meta'));
-const saveList = () => { ls.set('sb.setlist', list); badge(); metaEvt(); };
+const saveList = () => { cur().items = list; ls.set('sb.setlists', store); badge(); metaEvt(); };
+export const setlistName = () => cur().name;
+export const allSetlists = () => store.lists.map(l => ({ id: l.id, name: l.name, n: l.items.length }));
+export const inList = (listId, songId) => !!store.lists.find(l => l.id === listId)?.items.some(x => x.id === songId);
+export function toggleInList(listId, songId) {
+  const l = store.lists.find(x => x.id === listId); if (!l) return false;
+  if (l.id === store.active) return toggleSetlist(songId);
+  if (l.items.some(x => x.id === songId)) l.items = l.items.filter(x => x.id !== songId); else l.items.push({ id: songId, done: false });
+  saveList();
+  return l.items.some(x => x.id === songId);
+}
+function switchTo(id) { cur().items = list; store.active = id; list = cur().items; saveList(); }
 
 export function initBusker(c) {
   ctx = c;
-  list = list.filter(x => x && x.id);
+  if (!localStorage.getItem('sb.setlists')) ls.set('sb.setlists', store);
   badge();
   bindSetlist(); bindStage(); bindQR(); bindProfile();
 }
 
 // 雲端同步下載了新的歌單或表演資訊時呼叫
 export function reloadBusker() {
-  list = ls.get('sb.setlist', []).filter(x => x && x.id); badge();
+  store = loadStore(); list = cur().items; badge();
   if (!$('#setlist').hidden) renderSetlist();
   drawProfile();
 }
 // 合併重複歌曲時，把歌單裡的舊 ID 換成新 ID
 export function remapSetlist(oldId, newId) {
   let hit = false;
-  list.forEach(x => { if (x.id === oldId) { x.id = newId; hit = true; } });
-  if (hit) { list = list.filter((x, i, a) => a.findIndex(y => y.id === x.id) === i); saveList(); }
+  cur().items = list;
+  store.lists.forEach(l => {
+    l.items.forEach(x => { if (x.id === oldId) { x.id = newId; hit = true; } });
+    l.items = l.items.filter((x, i, a) => a.findIndex(y => y.id === x.id) === i);
+  });
+  list = cur().items;
+  if (hit) saveList();
 }
 
 /* ---------- 今日歌單 ---------- */
@@ -59,7 +86,12 @@ function badge() {
 }
 function items() { return list.map(x => ({ ...x, s: ctx.find(x.id) })).filter(x => x.s); }
 
+function renderPicker() {
+  $('#slPick').innerHTML = store.lists.map(l => `<option value="${esc(l.id)}" ${l.id === store.active ? 'selected' : ''}>${esc(l.name)}（${l.items.length}）</option>`).join('') + '<option value="__new">＋ 新增歌單…</option>';
+  $('#slDel').disabled = store.lists.length < 2;
+}
 function renderSetlist() {
+  renderPicker();
   const it = items();
   const total = it.reduce((a, x) => a + (x.s.duration || DEFAULT_DUR), 0);
   const left = it.filter(x => !x.done).reduce((a, x) => a + (x.s.duration || DEFAULT_DUR), 0);
@@ -67,7 +99,7 @@ function renderSetlist() {
   const guess = it.some(x => !x.s.duration);
   $('#slSum').textContent = it.length
     ? `${it.length} 首，約 ${fmtDur(total)}` + (done ? `，已唱 ${done} 首，剩約 ${fmtDur(left)}` : '') + (guess ? '（沒填長度的歌以 4 分鐘估算）' : '')
-    : '歌單是空的。在歌本清單按「＋歌單」把歌加進來。';
+    : '這個歌單是空的。在歌本清單按「＋ 歌單」，或在歌曲編輯畫面勾選歌單，把歌加進來。';
   $('#slList').innerHTML = it.map((x, i) => `<li class="sl-item${x.done ? ' done' : ''}" data-id="${esc(x.id)}">
       <button type="button" class="sl-drag" aria-label="拖曳排序：${esc(x.s.title)}">≡</button>
       <span class="sl-n">${i + 1}</span>
@@ -107,9 +139,40 @@ function bindSetlist() {
     const first = list.find(x => !x.done && ctx.find(x.id)) || list.find(x => ctx.find(x.id));
     if (first) openStage(first.id, true);
   });
+  // 歌單管理：切換、新增、改名、複製、刪除
+  const nameBox = (mode, initial) => {
+    $('#slNameRow').hidden = false; $('#slNameRow').dataset.mode = mode;
+    $('#slName').value = initial; $('#slName').focus(); $('#slName').select();
+  };
+  $('#slPick').addEventListener('change', e => {
+    if (e.target.value === '__new') { renderPicker(); nameBox('new', ''); return; }
+    switchTo(e.target.value); renderSetlist(); ctx.rerender();
+  });
+  $('#slRename').onclick = () => nameBox('rename', cur().name);
+  $('#slCopy').onclick = () => nameBox('copy', cur().name + ' 副本');
+  $('#slDel').onclick = async () => {
+    if (store.lists.length < 2 || !(await ctx.confirm(`刪除歌單「${cur().name}」？歌曲本身不會被刪除。`))) return;
+    store.lists = store.lists.filter(l => l.id !== store.active); store.active = store.lists[0].id; list = cur().items;
+    saveList(); renderSetlist(); ctx.rerender(); ctx.toast('已刪除歌單');
+  };
+  $('#slNameCancel').onclick = () => { $('#slNameRow').hidden = true; };
+  $('#slNameRow').addEventListener('submit', e => {
+    e.preventDefault();
+    const name = $('#slName').value.trim().slice(0, 40); if (!name) { $('#slName').focus(); return; }
+    const mode = $('#slNameRow').dataset.mode;
+    if (mode === 'rename') cur().name = name;
+    else {
+      cur().items = list;
+      const nl = { id: 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, items: mode === 'copy' ? list.map(x => ({ id: x.id, done: false })) : [] };
+      store.lists.push(nl); store.active = nl.id; list = nl.items;
+    }
+    saveList(); $('#slNameRow').hidden = true; renderSetlist(); ctx.rerender();
+    ctx.toast(mode === 'rename' ? '已改名' : `已建立「${name}」`);
+  });
+
   $('#slReset').addEventListener('click', () => { list.forEach(x => x.done = false); saveList(); renderSetlist(); });
   $('#slClear').addEventListener('click', async () => {
-    if (!list.length || !(await ctx.confirm('清空今日歌單？歌曲本身不會被刪除。'))) return;
+    if (!list.length || !(await ctx.confirm(`清空「${cur().name}」？歌曲本身不會被刪除。`))) return;
     list = []; saveList(); renderSetlist(); ctx.rerender();
   });
 

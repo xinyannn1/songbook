@@ -33,7 +33,7 @@ export function initLive(c) {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const r = reqs.find(x => x.id === b.closest('[data-id]').dataset.id); if (!r) return;
     if (b.dataset.act === 'setlist') {
-      if (ctx.find(r.songId)) { if (!ctx.inSetlist(r.songId)) ctx.toggleSetlist(r.songId); ctx.toast('已加入今日歌單'); ctx.rerender(); }
+      if (ctx.find(r.songId)) { if (!ctx.inSetlist(r.songId)) ctx.toggleSetlist(r.songId); ctx.toast('已加入目前的歌單'); ctx.rerender(); }
       else ctx.toast('這首歌已經不在你的歌本裡');
     }
     if (b.dataset.act === 'done') { try { await cloud.removeRequest(r.id); } catch { ctx.toast('刪除失敗，請檢查網路'); } }

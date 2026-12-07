@@ -48,10 +48,11 @@ export async function startSync(u) {
   unMeta = await cloud.watchMeta(uid, meta => {
     if (!meta) return;
     if ((meta.metaAt || 0) > ls.get('sb.metaAt', 0)) {
-      if (Array.isArray(meta.setlist)) ls.set('sb.setlist', meta.setlist);
+      if (meta.setlists && Array.isArray(meta.setlists.lists)) ls.set('sb.setlists', meta.setlists);
+      else if (Array.isArray(meta.setlist)) { ls.set('sb.setlist', meta.setlist); try { localStorage.removeItem('sb.setlists'); } catch {} }
       if (meta.profile) ls.set('sb.profile', meta.profile);
       ls.set('sb.metaAt', meta.metaAt);
-      ls.set('sb.metaPushed', JSON.stringify([meta.setlist || [], meta.profile || {}]));
+      ls.set('sb.metaPushed', JSON.stringify([meta.setlists || null, meta.profile || {}]));
       ctx.reloadBusker();
     }
   });
@@ -149,10 +150,10 @@ async function push() {
       ls.set('sb.deleted', left);
     }
 
-    const meta = JSON.stringify([ls.get('sb.setlist', []), (ls.get('sb.profile', null) || { name: '', links: [] })]);
+    const meta = JSON.stringify([ls.get('sb.setlists', null), (ls.get('sb.profile', null) || { name: '', links: [] })]);
     if (meta !== ls.get('sb.metaPushed', '')) {
       const at = Date.now();
-      await cloud.putMeta(uid, { setlist: ls.get('sb.setlist', []), profile: (ls.get('sb.profile', null) || { name: '', links: [] }), metaAt: at });
+      await cloud.putMeta(uid, { setlists: ls.get('sb.setlists', null) || { active: 'today', lists: [] }, profile: (ls.get('sb.profile', null) || { name: '', links: [] }), metaAt: at });
       ls.set('sb.metaAt', at); ls.set('sb.metaPushed', meta);
     }
     ls.set('sb.sync', st);
