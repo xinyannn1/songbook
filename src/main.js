@@ -1,0 +1,417 @@
+import './style.css';
+import * as db from './db.js';
+import { indexSong, parseQuery, matchSong } from './search.js';
+import { isYouTube, fetchInfo, guessSong } from './yt.js';
+
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const STATUS = [
+  { v: 'want', label: '想學', c: 'var(--s-want)' },
+  { v: 'practice', label: '練習中', c: 'var(--s-prac)' },
+  { v: 'mastered', label: '已掌握', c: 'var(--s-done)' },
+  { v: 'ktv', label: 'KTV 必點', c: 'var(--s-ktv)' },
+];
+const ST = Object.fromEntries(STATUS.map(s => [s.v, s]));
+const LANGS = ['國語', '台語', '粵語', '英文', '日文', '韓文', '客語', '其他'];
+const GENRES = ['演歌', '抒情', '流行', '搖滾', '民謠', 'R&B', '嘻哈', '電音', '爵士', '情歌對唱', '動漫', '經典老歌'];
+const GENDERS = [
+  { v: 'male', label: '男歌手' }, { v: 'female', label: '女歌手' }, { v: 'group', label: '團體' }, { v: 'duet', label: '男女對唱' },
+];
+const GD = Object.fromEntries(GENDERS.map(g => [g.v, g]));
+const NOTES = (() => { const n = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], o = []; for (let i = 2; i <= 6; i++) n.forEach(x => o.push(x + i)); return o; })();
+
+const SAMPLES = [
+  { title: '告白氣球', artist: '周杰倫', gender: 'male', lang: '國語', genre: '流行', tags: ['輕快'], status: 'ktv', key: 0, high: 'E5', low: 'B3', passaggio: '', notes: '副歌「親愛的」不要搶拍。' },
+  { title: '小幸運', artist: '田馥甄', gender: 'female', lang: '國語', genre: '抒情', tags: ['電影主題曲'], status: 'practice', key: -2, high: 'D5', low: 'A3', passaggio: 'C5', notes: '最後一段高音用假音帶過。' },
+  { title: '家後', artist: '江蕙', gender: 'female', lang: '台語', genre: '經典老歌', tags: ['長輩愛聽'], status: 'mastered', key: -1, high: 'C5', low: 'G3', passaggio: '', notes: '' },
+  { title: '愛你', artist: '王心凌', gender: 'female', lang: '國語', genre: '流行', tags: ['炒熱氣氛'], status: 'ktv', key: 0, high: 'D5', low: 'B3', passaggio: '', notes: '' },
+  { title: 'Shallow', artist: 'Lady Gaga & Bradley Cooper', gender: 'duet', lang: '英文', genre: '情歌對唱', tags: ['對唱'], status: 'want', key: -3, high: 'G5', low: 'G3', passaggio: 'D5', notes: '高潮段先練氣息。' },
+  { title: 'Lemon', artist: '米津玄師', gender: 'male', lang: '日文', genre: '抒情', tags: ['日劇'], status: 'practice', key: 0, high: 'D5', low: 'A3', passaggio: '', notes: '' },
+];
+
+// 預載的日本演歌（只放歌名、歌手與譯名，連結與歌詞請自行加入）
+const ENKA = [
+  ['天城越え', '石川さゆり', 'female', '天城越 石川小百合'],
+  ['津軽海峡・冬景色', '石川さゆり', 'female', '津輕海峽冬景色 石川小百合'],
+  ['川の流れのように', '美空ひばり', 'female', '川流不息 美空雲雀'],
+  ['愛燦燦', '美空ひばり', 'female', '愛燦燦 美空雲雀'],
+  ['舟唄', '八代亜紀', 'female', '舟歌 八代亞紀'],
+  ['雨の慕情', '八代亜紀', 'female', '雨的慕情 八代亞紀'],
+  ['北の宿から', '都はるみ', 'female', '北國旅宿 都春美'],
+  ['夜桜お七', '坂本冬美', 'female', '夜櫻阿七 坂本冬美'],
+  ['氷雨', '日野美歌', 'female', '冰雨 日野美歌'],
+  ['越冬つばめ', '森昌子', 'female', '越冬燕 森昌子'],
+  ['珍島物語', '天童よしみ', 'female', '珍島物語 天童芳美'],
+  ['命くれない', '瀬川瑛子', 'female', '生命之紅 瀨川瑛子'],
+  ['北国の春', '千昌夫', 'male', '北國之春 千昌夫'],
+  ['星影のワルツ', '千昌夫', 'male', '星影圓舞曲 千昌夫'],
+  ['与作', '北島三郎', 'male', '與作 北島三郎'],
+  ['函館の女', '北島三郎', 'male', '函館之女 北島三郎'],
+  ['まつり', '北島三郎', 'male', '祭典 北島三郎'],
+  ['雪國', '吉幾三', 'male', '雪國 吉幾三'],
+  ['酒よ', '吉幾三', 'male', '酒啊 吉幾三'],
+  ['襟裳岬', '森進一', 'male', '襟裳岬 森進一'],
+  ['長良川艶歌', '五木ひろし', 'male', '長良川豔歌 五木宏'],
+  ['兄弟船', '鳥羽一郎', 'male', '兄弟船 鳥羽一郎'],
+  ['北酒場', '細川たかし', 'male', '北酒場 細川貴志'],
+  ['矢切の渡し', '細川たかし', 'male', '矢切渡口 細川貴志'],
+];
+
+let songs = [];
+const state = { q: '', status: 'all', lang: '', genre: '', gender: '', tag: '', sort: localStorage.getItem('sb.sort') || 'updated' };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+/* ---------- 載入 ---------- */
+async function init() {
+  songs = (await db.loadAll()).map(indexSong);
+  if (!songs.length && !localStorage.getItem('sb.seeded')) {
+    const now = Date.now();
+    songs = SAMPLES.map((s, i) => indexSong({ id: uid(), mv: '', karaoke: '', lyrics: '', sample: true, createdAt: now - i * 1000, updatedAt: now - i * 1000, ...s }));
+    await db.putMany(songs);
+    try { localStorage.setItem('sb.seeded', '1'); } catch {}
+  }
+  if (!localStorage.getItem('sb.enka1')) {
+    const have = new Set(songs.map(x => x.title + '|' + x.artist));
+    const now = Date.now();
+    const add = ENKA.filter(([t, a]) => !have.has(t + '|' + a)).map(([title, artist, gender, aka], i) => indexSong({
+      id: uid(), title, artist, gender, aka, lang: '日文', genre: '演歌', tags: ['日本演歌'], status: 'want', key: 0,
+      mv: '', karaoke: '', high: '', low: '', passaggio: '', notes: '', lyrics: '', createdAt: now - 10000 - i, updatedAt: now - 10000 - i,
+    }));
+    if (add.length) { await db.putMany(add); songs.push(...add); }
+    try { localStorage.setItem('sb.enka1', '1'); } catch {}
+  }
+  db.persist();
+  $('#fSort').value = state.sort;
+  render();
+}
+
+/* ---------- 清單 ---------- */
+function keyLabel(k) { return !k ? '原調' : (k > 0 ? '+' : '−') + Math.abs(k) + ' Key'; }
+function hl(text, terms) {
+  let out = esc(text);
+  for (const t of terms) {
+    if (!t) continue;
+    const e = esc(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out.replace(new RegExp(e, 'gi'), m => `<mark>${m}</mark>`);
+  }
+  return out;
+}
+function snippet(lyrics, term) {
+  const i = lyrics.toLowerCase().indexOf(term);
+  if (i < 0) return '';
+  const a = lyrics.lastIndexOf('\n', i) + 1, b = lyrics.indexOf('\n', i);
+  const line = lyrics.slice(a, b < 0 ? undefined : b);
+  if (line.length <= 50) return line;
+  const st = Math.max(0, i - a - 15);
+  return (st ? '…' : '') + line.slice(st, st + 50) + '…';
+}
+
+function filtered() {
+  const terms = parseQuery(state.q);
+  const rows = [];
+  for (const s of songs) {
+    if (state.status !== 'all' && s.status !== state.status) continue;
+    if (state.lang && s.lang !== state.lang) continue;
+    if (state.genre && s.genre !== state.genre) continue;
+    if (state.gender && s.gender !== state.gender) continue;
+    if (state.tag && !(s.tags || []).includes(state.tag)) continue;
+    const m = matchSong(s, terms);
+    if (m) rows.push({ s, ...m });
+  }
+  const order = { ktv: 0, mastered: 1, practice: 2, want: 3 };
+  const cmp = {
+    updated: (a, b) => b.s.updatedAt - a.s.updatedAt,
+    title: (a, b) => a.s.title.localeCompare(b.s.title, 'zh-Hant-TW-u-co-zhuyin'),
+    artist: (a, b) => (a.s.artist || '').localeCompare(b.s.artist || '', 'zh-Hant-TW-u-co-zhuyin'),
+    status: (a, b) => (order[a.s.status] ?? 9) - (order[b.s.status] ?? 9),
+  }[state.sort];
+  rows.sort((a, b) => (terms.length ? b.score - a.score : 0) || cmp(a, b));
+  return { rows, terms };
+}
+
+const ICON_PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/></svg>';
+const ICON_MIC = '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>';
+
+function render() {
+  renderFilters();
+  const { rows, terms } = filtered();
+  const n = songs.length;
+  $('#count').textContent = n ? `${n} 首歌` + (rows.length !== n ? `，顯示 ${rows.length} 首` : '') : '還沒有歌';
+  const list = $('#list');
+  if (!n) {
+    list.innerHTML = `<div class="empty"><b>歌本是空的</b>按右下角「新增歌曲」，貼上 YouTube 網址就能開始。</div>`;
+    return;
+  }
+  if (!rows.length) {
+    list.innerHTML = `<div class="empty"><b>找不到「${esc(state.q)}」</b>試試歌手名、注音首字（例如 ㄍㄅㄑㄑ）或拼音縮寫（例如 gbqq）。</div>`;
+    return;
+  }
+  list.innerHTML = rows.map(({ s, lyricHit }) => {
+    const st = ST[s.status];
+    const sn = lyricHit ? snippet(s.lyrics, lyricHit) : '';
+    return `<article class="song" data-id="${esc(s.id)}" style="--sc:${st ? st.c : 'var(--line)'}" tabindex="0">
+      <div class="t">${hl(s.title, terms)}</div>
+      <div class="links">
+        <a class="lk mv ${s.mv ? '' : 'off'}" href="${esc(s.mv)}" target="_blank" rel="noopener" aria-label="原曲 MV">${ICON_PLAY}</a>
+        <a class="lk ${s.karaoke ? '' : 'off'}" href="${esc(s.karaoke)}" target="_blank" rel="noopener" aria-label="伴奏">${ICON_MIC}</a>
+      </div>
+      <div class="a">${hl(s.artist || '未填歌手', terms)}${terms.length && s.aka ? `<span class="aka">${hl(s.aka, terms)}</span>` : ''}</div>
+      <div class="meta">
+        ${st ? `<span class="pill st">${st.label}</span>` : ''}
+        ${s.key ? `<span class="pill key">${keyLabel(s.key)}</span>` : ''}
+        ${s.high ? `<span class="pill key">最高 ${esc(s.high)}</span>` : ''}
+        ${GD[s.gender] ? `<span class="pill">${GD[s.gender].label}</span>` : ''}
+        ${s.lang ? `<span class="pill">${esc(s.lang)}</span>` : ''}
+        ${s.genre ? `<span class="pill">${esc(s.genre)}</span>` : ''}
+        ${(s.tags || []).map(t => `<span class="pill">#${esc(t)}</span>`).join('')}
+      </div>
+      ${sn ? `<div class="snip">歌詞：${hl(sn, [lyricHit])}</div>` : ''}
+    </article>`;
+  }).join('');
+}
+
+function renderFilters() {
+  const counts = { all: songs.length };
+  songs.forEach(s => counts[s.status] = (counts[s.status] || 0) + 1);
+  $('#statusChips').innerHTML = [{ v: 'all', label: '全部' }, ...STATUS].map(s =>
+    `<button class="chip" data-v="${s.v}" aria-pressed="${state.status === s.v}">${s.label}<span class="n">${counts[s.v] || 0}</span></button>`).join('');
+  const langs = [...new Set(songs.map(s => s.lang).filter(Boolean))];
+  $('#fLang').innerHTML = `<option value="">所有語言</option>` + langs.map(l => `<option ${l === state.lang ? 'selected' : ''}>${esc(l)}</option>`).join('');
+  const genres = [...new Set([...songs.map(s => s.genre).filter(Boolean)])].sort((a, b) => a === '演歌' ? -1 : b === '演歌' ? 1 : a.localeCompare(b, 'zh-Hant'));
+  $('#fGenre').innerHTML = `<option value="">所有曲風</option>` + genres.map(g => `<option value="${esc(g)}" ${g === state.genre ? 'selected' : ''}>${esc(g)}</option>`).join('');
+  $('#fGender').innerHTML = `<option value="">所有歌手</option>` + GENDERS.map(g => `<option value="${g.v}" ${g.v === state.gender ? 'selected' : ''}>${g.label}</option>`).join('');
+  const tags = allTags();
+  if (state.tag && !tags.includes(state.tag)) state.tag = '';
+  $('#fTag').innerHTML = `<option value="">所有標籤</option>` + tags.map(t => `<option value="${esc(t)}" ${t === state.tag ? 'selected' : ''}>#${esc(t)}</option>`).join('');
+}
+const allTags = () => [...new Set(songs.flatMap(s => s.tags || []))].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+
+$('#q').addEventListener('input', e => { state.q = e.target.value; render(); });
+$('#statusChips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) { state.status = b.dataset.v; render(); } });
+$('#fLang').addEventListener('change', e => { state.lang = e.target.value; render(); });
+$('#fGenre').addEventListener('change', e => { state.genre = e.target.value; render(); });
+$('#fGender').addEventListener('change', e => { state.gender = e.target.value; render(); });
+$('#fTag').addEventListener('change', e => { state.tag = e.target.value; render(); });
+$('#fSort').addEventListener('change', e => { state.sort = e.target.value; try { localStorage.setItem('sb.sort', state.sort); } catch {} render(); });
+$('#list').addEventListener('click', e => {
+  if (e.target.closest('a')) return;
+  const c = e.target.closest('.song'); if (c) openEditor(songs.find(s => s.id === c.dataset.id));
+});
+$('#list').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('song')) e.target.click(); });
+
+/* ---------- 面板 ---------- */
+let lastFocus = null;
+function openSheet(el) { lastFocus = document.activeElement; el.hidden = false; document.body.style.overflow = 'hidden'; }
+function closeSheet(el) { el.hidden = true; if ([...document.querySelectorAll('.sheet')].every(s => s.hidden)) document.body.style.overflow = ''; lastFocus?.focus?.(); }
+document.querySelectorAll('.sheet').forEach(sh => {
+  sh.addEventListener('click', e => { if (e.target === sh || e.target.closest('[data-close]')) closeSheet(sh); });
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const open = [...document.querySelectorAll('.sheet')].reverse().find(s => !s.hidden);
+  if (open) closeSheet(open);
+});
+
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2200);
+}
+function confirmBox(msg) {
+  return new Promise(res => {
+    const box = $('#confirm'); $('#cfMsg').textContent = msg; openSheet(box);
+    const done = v => { closeSheet(box); $('#cfYes').onclick = $('#cfNo').onclick = null; res(v); };
+    $('#cfYes').onclick = () => done(true); $('#cfNo').onclick = () => done(false);
+    $('#cfNo').focus();
+  });
+}
+
+/* ---------- 編輯 ---------- */
+const form = $('#form');
+let editing = null, draft = null;
+
+form.lang.innerHTML = `<option value="">未選</option>` + LANGS.map(l => `<option>${l}</option>`).join('');
+$('#notes').innerHTML = NOTES.map(n => `<option value="${n}">`).join('');
+$('#genreList').innerHTML = GENRES.map(g => `<option value="${esc(g)}">`).join('');
+$('#genderSeg').innerHTML = GENDERS.map(g => `<button type="button" role="radio" data-v="${g.v}">${g.label}</button>`).join('');
+$('#statusSeg').innerHTML = STATUS.map(s => `<button type="button" role="radio" data-v="${s.v}" style="--sc:${s.c}">${s.label}</button>`).join('');
+
+function openEditor(song) {
+  editing = song || null;
+  draft = song ? { ...song, tags: [...(song.tags || [])] } : { tags: [], status: 'want', key: 0, lang: '', mv: '', karaoke: '' };
+  $('#edTitle').textContent = song ? '編輯歌曲' : '新增歌曲';
+  for (const f of ['mv', 'karaoke', 'title', 'artist', 'aka', 'lang', 'genre', 'high', 'low', 'passaggio', 'notes', 'lyrics']) form[f].value = draft[f] || '';
+  $('#mvHint').textContent = ''; $('#karaokeHint').textContent = '';
+  $('#btnDelete').hidden = !song;
+  const artists = [...new Set(songs.map(s => s.artist).filter(Boolean))];
+  $('#artistList').innerHTML = artists.map(a => `<option value="${esc(a)}">`).join('');
+  renderTags(); renderStatus(); renderKey(); renderGender();
+  openSheet($('#editor'));
+  form.scrollTop = 0; $('#editor .sheet-body').scrollTop = 0;
+  if (!song) setTimeout(() => form.mv.focus(), 50);
+}
+$('#btnAdd').addEventListener('click', () => openEditor(null));
+
+function renderStatus() {
+  $('#statusSeg').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.v === draft.status));
+}
+$('#statusSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { draft.status = b.dataset.v; renderStatus(); } });
+
+function renderGender() {
+  $('#genderSeg').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.v === draft.gender));
+}
+$('#genderSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  draft.gender = draft.gender === b.dataset.v ? '' : b.dataset.v; renderGender();
+});
+// 輸入已知歌手時，自動帶入歌手類別
+form.artist.addEventListener('change', () => {
+  if (draft.gender) return;
+  const hit = songs.find(s => s.artist === form.artist.value.trim() && s.gender);
+  if (hit) { draft.gender = hit.gender; renderGender(); }
+});
+function renderKey() { $('#keyOut').textContent = keyLabel(draft.key || 0); }
+$('#keyUp').onclick = () => { draft.key = Math.min(12, (draft.key || 0) + 1); renderKey(); };
+$('#keyDown').onclick = () => { draft.key = Math.max(-12, (draft.key || 0) - 1); renderKey(); };
+
+function renderTags() {
+  const box = $('#tagBox'), input = $('#tagInput');
+  box.querySelectorAll('.tag').forEach(t => t.remove());
+  draft.tags.forEach((t, i) => {
+    const el = document.createElement('span'); el.className = 'tag'; el.textContent = t;
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', '移除標籤 ' + t);
+    x.onclick = () => { draft.tags.splice(i, 1); renderTags(); };
+    el.append(x); box.insertBefore(el, input);
+  });
+  const sug = allTags().filter(t => !draft.tags.includes(t)).slice(0, 12);
+  $('#tagSuggest').innerHTML = sug.map(t => `<button type="button" class="chip sm" data-t="${esc(t)}">+ ${esc(t)}</button>`).join('');
+}
+function addTag(v) {
+  v = v.trim().replace(/^#/, '');
+  if (v && !draft.tags.includes(v)) draft.tags.push(v);
+  $('#tagInput').value = ''; renderTags();
+}
+$('#tagInput').addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ',' || e.key === '，') && !e.isComposing) { e.preventDefault(); addTag(e.target.value); }
+  else if (e.key === 'Backspace' && !e.target.value && draft.tags.length) { draft.tags.pop(); renderTags(); }
+});
+$('#tagInput').addEventListener('blur', e => { if (e.target.value.trim()) addTag(e.target.value); });
+$('#tagSuggest').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) addTag(b.dataset.t); });
+
+// 貼上 YouTube 網址 → 自動帶入
+async function onLink(field) {
+  const url = form[field].value.trim(), hint = $('#' + field + 'Hint');
+  hint.className = 'hint';
+  if (!url) { hint.textContent = ''; return; }
+  if (!isYouTube(url)) { hint.textContent = '不是 YouTube 網址，會直接存成連結。'; return; }
+  if (url === hint.dataset.url) return;
+  hint.dataset.url = url;
+  hint.textContent = '正在讀取影片標題…';
+  const info = await fetchInfo(url);
+  if (form[field].value.trim() !== url) return;
+  if (!info) { hint.textContent = '讀不到影片標題（可能沒有網路），請手動輸入歌名。'; return; }
+  const g = guessSong(info.title, info.author);
+  const filled = [];
+  if (!form.title.value.trim() && g.title) { form.title.value = g.title; filled.push('歌名'); }
+  if (!form.artist.value.trim() && g.artist) { form.artist.value = g.artist; filled.push('歌手'); form.artist.dispatchEvent(new Event('change')); }
+  hint.className = 'hint ok';
+  hint.textContent = `影片：${info.title}` + (filled.length ? `（已帶入${filled.join('、')}，可再修改）` : '');
+}
+['mv', 'karaoke'].forEach(f => {
+  form[f].addEventListener('change', () => onLink(f));
+  form[f].addEventListener('paste', () => setTimeout(() => onLink(f), 0));
+});
+
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  if ($('#tagInput').value.trim()) addTag($('#tagInput').value);
+  const title = form.title.value.trim();
+  if (!title) { toast('請填寫歌名'); form.title.focus(); return; }
+  const now = Date.now();
+  const s = { ...draft, id: draft.id || uid(), createdAt: draft.createdAt || now, updatedAt: now, title };
+  for (const f of ['mv', 'karaoke', 'artist', 'aka', 'lang', 'genre', 'high', 'low', 'passaggio', 'notes', 'lyrics']) s[f] = form[f].value.trim();
+  s.high = s.high.toUpperCase(); s.low = s.low.toUpperCase(); s.passaggio = s.passaggio.toUpperCase();
+  delete s.sample;
+  indexSong(s);
+  await db.put(s);
+  const i = songs.findIndex(x => x.id === s.id);
+  if (i >= 0) songs[i] = s; else songs.unshift(s);
+  closeSheet($('#editor'));
+  render(); toast(editing ? '已更新' : '已加入歌本');
+});
+
+$('#btnDelete').addEventListener('click', async () => {
+  if (!editing || !(await confirmBox(`確定刪除「${editing.title}」？`))) return;
+  await db.remove(editing.id);
+  songs = songs.filter(s => s.id !== editing.id);
+  closeSheet($('#editor')); render(); toast('已刪除');
+});
+
+/* ---------- 設定 ---------- */
+function applyTheme(t) {
+  const sys = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t === 'auto' ? sys : t;
+  document.querySelector('meta[name=theme-color]').content = document.documentElement.dataset.theme === 'light' ? '#faf6f8' : '#16111c';
+  $('#themeSeg').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.v === t));
+}
+let theme = (() => { try { return localStorage.getItem('sb.theme'); } catch { return null; } })() || 'dark';
+applyTheme(theme);
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => theme === 'auto' && applyTheme('auto'));
+$('#themeSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  theme = b.dataset.v; try { localStorage.setItem('sb.theme', theme); } catch {} applyTheme(theme);
+});
+
+$('#btnSettings').addEventListener('click', () => {
+  $('#sampleGrp').hidden = !songs.some(s => s.sample);
+  $('#backupMsg').textContent = db.storageMode() === 'memory' ? '注意：這個瀏覽器不允許儲存資料，關閉後會消失，請盡快匯出備份。' : '';
+  openSheet($('#settings'));
+});
+const backupJSON = () => JSON.stringify({ app: 'songbook', version: 1, exportedAt: new Date().toISOString(), songs: songs.map(({ _k, ...s }) => s) }, null, 1);
+const today = () => { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; };
+$('#btnExport').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([backupJSON()], { type: 'application/json' }));
+  a.download = `歌本備份-${today()}.json`; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  $('#backupMsg').textContent = `已匯出 ${songs.length} 首。若沒有開始下載，請改用「複製備份內容」。`;
+});
+$('#btnCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(backupJSON()); $('#backupMsg').textContent = '已複製，可以貼到記事本或雲端硬碟保存。'; }
+  catch { $('#backupMsg').textContent = '這個瀏覽器不允許複製，請改用「匯出備份檔」。'; }
+});
+$('#fileImport').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    const list = Array.isArray(data) ? data : data.songs;
+    if (!Array.isArray(list)) throw 0;
+    const valid = list.filter(s => s && typeof s.title === 'string' && s.title.trim()).map(s => indexSong({
+      id: String(s.id || uid()), title: s.title.trim(), artist: String(s.artist || ''), aka: String(s.aka || ''), gender: GD[s.gender] ? s.gender : '', lang: String(s.lang || ''), genre: String(s.genre || ''),
+      tags: Array.isArray(s.tags) ? s.tags.map(String) : [], mv: String(s.mv || ''), karaoke: String(s.karaoke || ''),
+      status: ST[s.status] ? s.status : 'want', key: Math.max(-12, Math.min(12, parseInt(s.key) || 0)),
+      high: String(s.high || ''), low: String(s.low || ''), passaggio: String(s.passaggio || ''), notes: String(s.notes || ''), lyrics: String(s.lyrics || ''),
+      createdAt: +s.createdAt || Date.now(), updatedAt: +s.updatedAt || Date.now(),
+    }));
+    if (!(await confirmBox(`要匯入 ${valid.length} 首歌嗎？同一首歌（相同 ID）會被備份裡的版本取代。`))) return;
+    await db.putMany(valid);
+    const map = new Map(songs.map(s => [s.id, s])); valid.forEach(s => map.set(s.id, s));
+    songs = [...map.values()];
+    render(); $('#backupMsg').textContent = `已匯入 ${valid.length} 首。`;
+  } catch { $('#backupMsg').textContent = '這個檔案不是歌本備份，無法匯入。'; }
+});
+$('#btnClearSamples').addEventListener('click', async () => {
+  const ids = songs.filter(s => s.sample).map(s => s.id);
+  for (const id of ids) await db.remove(id);
+  songs = songs.filter(s => !s.sample); $('#sampleGrp').hidden = true; render(); toast(`已移除 ${ids.length} 首範例`);
+});
+
+// 安裝提示與離線快取
+let installEvt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('#btnInstall').hidden = false; });
+$('#btnInstall').addEventListener('click', async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('#btnInstall').hidden = true; });
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  try { navigator.serviceWorker?.register('sw.js').catch(() => {}); } catch {}
+}
+
+init();

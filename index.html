@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16111c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="我的歌本">
+<title>我的歌本</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="var(--accent)"/><path d="M24 44V19l22-5v25" fill="none" stroke="#1a0f16" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18" cy="44" r="7" fill="#1a0f16"/><circle cx="40" cy="39" r="7" fill="#1a0f16"/></svg>
+    <div><h1>我的歌本</h1><p id="count" class="sub">載入中…</p></div>
+  </div>
+  <button id="btnSettings" class="icon-btn" aria-label="設定與備份"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg></button>
+</header>
+
+<div class="searchbar">
+  <label class="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+    <input id="q" type="search" placeholder="歌名、歌手、歌詞、ㄍㄅㄑㄑ、gbqq" autocomplete="off" enterkeyhint="search" aria-label="搜尋歌曲">
+  </label>
+  <div class="chips scroll" id="statusChips" role="tablist" aria-label="熟練度"></div>
+  <div class="filters">
+    <select id="fLang" aria-label="語言"></select>
+    <select id="fGenre" aria-label="曲風"></select>
+    <select id="fGender" aria-label="歌手類別"></select>
+    <select id="fTag" aria-label="標籤"></select>
+    <select id="fSort" aria-label="排序">
+      <option value="updated">最近更新</option>
+      <option value="title">歌名</option>
+      <option value="artist">歌手</option>
+      <option value="status">熟練度</option>
+    </select>
+  </div>
+</div>
+
+<main id="list" class="list" aria-live="polite"></main>
+
+<button id="btnAdd" class="fab" aria-label="新增歌曲"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>新增歌曲</span></button>
+
+<!-- Song editor -->
+<div id="editor" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="edTitle">
+  <form id="form" class="sheet-body" novalidate>
+    <div class="sheet-head">
+      <button type="button" class="text-btn" data-close>取消</button>
+      <h2 id="edTitle">新增歌曲</h2>
+      <button type="submit" class="text-btn strong">儲存</button>
+    </div>
+
+    <section class="grp">
+      <h3>連結</h3>
+      <label class="fld"><span>原曲 MV（貼上 YouTube 網址會自動帶入歌名）</span>
+        <input name="mv" type="url" inputmode="url" placeholder="https://youtu.be/…"></label>
+      <p class="hint" id="mvHint"></p>
+      <label class="fld"><span>伴奏 / 卡拉 OK 版</span>
+        <input name="karaoke" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…"></label>
+      <p class="hint" id="karaokeHint"></p>
+    </section>
+
+    <section class="grp">
+      <h3>基本資料</h3>
+      <label class="fld"><span>歌名 *</span><input name="title" required autocomplete="off"></label>
+      <label class="fld"><span>歌手</span><input name="artist" list="artistList" autocomplete="off"></label>
+      <datalist id="artistList"></datalist>
+      <div class="fld"><span>歌手類別</span><div class="seg" id="genderSeg" role="radiogroup" aria-label="歌手類別"></div></div>
+      <label class="fld"><span>別名 / 中文譯名（也能用來搜尋）</span><input name="aka" placeholder="如：北國之春、美空雲雀" autocomplete="off"></label>
+      <div class="row2">
+        <label class="fld"><span>語言</span><select name="lang"></select></label>
+        <label class="fld"><span>曲風</span><input name="genre" list="genreList" placeholder="抒情、搖滾…" autocomplete="off"></label>
+      </div>
+      <datalist id="genreList"></datalist>
+      <div class="fld"><span>標籤</span>
+        <div class="tagbox" id="tagBox"><input id="tagInput" placeholder="輸入後按 Enter，例如：婚禮、對唱" autocomplete="off" enterkeyhint="done"></div>
+        <div class="chips wrap" id="tagSuggest"></div>
+      </div>
+    </section>
+
+    <section class="grp">
+      <h3>熟練度</h3>
+      <div class="seg" id="statusSeg" role="radiogroup" aria-label="熟練度"></div>
+    </section>
+
+    <section class="grp">
+      <h3>我的 Key 與音域</h3>
+      <div class="keyrow">
+        <span>建議調 Key</span>
+        <div class="stepper">
+          <button type="button" id="keyDown" aria-label="降一個 Key">−</button>
+          <output id="keyOut">原調</output>
+          <button type="button" id="keyUp" aria-label="升一個 Key">+</button>
+        </div>
+      </div>
+      <div class="row3">
+        <label class="fld"><span>最高音</span><input name="high" list="notes" placeholder="如 A4" autocomplete="off"></label>
+        <label class="fld"><span>最低音</span><input name="low" list="notes" placeholder="如 C3" autocomplete="off"></label>
+        <label class="fld"><span>真假音轉換點</span><input name="passaggio" list="notes" placeholder="如 E5" autocomplete="off"></label>
+      </div>
+      <datalist id="notes"></datalist>
+      <label class="fld"><span>唱法筆記</span><textarea name="notes" rows="3" placeholder="副歌換氣點、哪一句容易破音…"></textarea></label>
+    </section>
+
+    <section class="grp">
+      <h3>歌詞（自行貼上，可用來搜尋）</h3>
+      <label class="fld"><textarea name="lyrics" rows="6" placeholder="貼上歌詞"></textarea></label>
+    </section>
+
+    <button type="button" id="btnDelete" class="danger" hidden>刪除這首歌</button>
+  </form>
+</div>
+
+<!-- Settings -->
+<div id="settings" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="setTitle">
+  <div class="sheet-body">
+    <div class="sheet-head">
+      <span></span><h2 id="setTitle">設定與備份</h2>
+      <button type="button" class="text-btn strong" data-close>完成</button>
+    </div>
+    <section class="grp">
+      <h3>外觀</h3>
+      <div class="seg" id="themeSeg" role="radiogroup" aria-label="外觀">
+        <button type="button" data-v="dark">深色</button>
+        <button type="button" data-v="light">淺色</button>
+        <button type="button" data-v="auto">跟隨系統</button>
+      </div>
+    </section>
+    <section class="grp">
+      <h3>備份</h3>
+      <p class="hint">歌本只存在這台裝置的瀏覽器裡。換手機或清除瀏覽資料前，請先匯出備份。</p>
+      <div class="btnrow">
+        <button type="button" class="btn" id="btnExport">匯出備份檔</button>
+        <button type="button" class="btn" id="btnCopy">複製備份內容</button>
+        <label class="btn">匯入備份<input type="file" id="fileImport" accept=".json,application/json" hidden></label>
+      </div>
+      <p class="hint" id="backupMsg"></p>
+    </section>
+    <section class="grp" id="sampleGrp" hidden>
+      <h3>範例歌曲</h3>
+      <p class="hint">第一次開啟時放了幾首範例，方便試用搜尋。</p>
+      <button type="button" class="btn" id="btnClearSamples">移除範例歌曲</button>
+    </section>
+    <section class="grp">
+      <h3>安裝到主畫面</h3>
+      <p class="hint" id="installHint">iPhone：在 Safari 按「分享」→「加入主畫面」。Android：在 Chrome 選單選「安裝應用程式」。安裝後沒有網路也能開。</p>
+      <button type="button" class="btn" id="btnInstall" hidden>立即安裝</button>
+    </section>
+  </div>
+</div>
+
+<div id="confirm" class="sheet center" hidden role="alertdialog" aria-modal="true" aria-labelledby="cfMsg">
+  <div class="sheet-body small">
+    <p id="cfMsg"></p>
+    <div class="btnrow end"><button type="button" class="btn" id="cfNo">取消</button><button type="button" class="btn danger-fill" id="cfYes">確定</button></div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status"></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
