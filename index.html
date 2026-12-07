@@ -170,13 +170,14 @@
       <p class="hint">可以放 Instagram、YouTube、Facebook，或街口支付、LINE Pay、PayPal 的收款連結。</p>
     </section>
     <section class="grp" id="pubGrp" hidden>
-      <h3>公開歌本與線上點歌</h3>
+      <h3>帳號、雲端同步與線上點歌</h3>
       <div id="pubOut">
-        <p class="hint">用 Google 帳號登入後，可以把歌本發布成公開網頁，觀眾掃 QR Code 就能看歌單、線上點歌。</p>
+        <p class="hint">用 Google 帳號登入後，整本歌本會自動備份到雲端，換手機或在電腦上整理都會同步。也可以把歌本發布成公開網頁，讓觀眾掃 QR Code 線上點歌。</p>
         <button type="button" class="btn primary" id="pubLogin">用 Google 登入</button>
       </div>
       <div id="pubIn" hidden>
         <p class="hint">已登入：<span id="pubWho"></span> <button type="button" class="text-btn" id="pubLogout">登出</button></p>
+        <p class="hint sync-line"><span id="syncState">雲端同步：準備中</span> <button type="button" class="text-btn" id="syncNow">立即同步</button></p>
         <label class="check"><input type="checkbox" id="pubSkipWant"> 不公開「想學」的歌</label>
         <div class="btnrow"><button type="button" class="btn primary" id="pubBtn">發布公開歌本</button></div>
         <label class="check" id="pubOpenRow" hidden><input type="checkbox" id="pubOpen"> 開放點歌（關掉後觀眾只能看，不能點）</label>

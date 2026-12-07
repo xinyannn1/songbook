@@ -11,7 +11,7 @@ async function load() {
   mods = { ...a, ...au, ...fs };
   app = a.initializeApp(firebaseConfig);
   auth = au.getAuth(app);
-  db = fs.getFirestore(app);
+  db = fs.initializeFirestore(app, { ignoreUndefinedProperties: true });
   // 本機測試用：http://localhost…?emu 連到 Firebase 模擬器
   if (location.hostname === 'localhost' && /[?&]emu\b/.test(location.search)) {
     au.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
@@ -87,4 +87,41 @@ export async function sendRequest(uid, { songId, title, artist, name, msg }) {
     songId: String(songId).slice(0, 40), title: String(title).slice(0, 120), artist: String(artist || '').slice(0, 120),
     name: String(name || '').slice(0, 30), msg: String(msg || '').slice(0, 120), at: m.serverTimestamp(), by: u.uid,
   });
+}
+
+/* ---------- 整本歌本雲端同步（users/{uid}/...） ---------- */
+export const currentUid = () => (auth && auth.currentUser && !auth.currentUser.isAnonymous) ? auth.currentUser.uid : null;
+export async function watchSongs(uid, since, cb) {
+  const m = await load();
+  const q = m.query(m.collection(db, 'users', uid, 'songs'), m.where('modAt', '>', since));
+  return m.onSnapshot(q, snap => cb(snap.docChanges().filter(c => c.type !== 'removed').map(c => c.doc.data())), e => console.warn('sync', e));
+}
+export async function putSongs(uid, songs) {
+  const m = await load();
+  for (let i = 0; i < songs.length; i += 400) {
+    const b = m.writeBatch(db);
+    songs.slice(i, i + 400).forEach(s => b.set(m.doc(db, 'users', uid, 'songs', s.id), s));
+    await b.commit();
+  }
+}
+export async function putSheet(uid, id, data) {
+  const m = await load();
+  await m.setDoc(m.doc(db, 'users', uid, 'sheets', id), { data });
+}
+export async function getSheet(uid, id) {
+  const m = await load();
+  const s = await m.getDoc(m.doc(db, 'users', uid, 'sheets', id));
+  return s.exists() ? s.data().data : null;
+}
+export async function deleteSheet(uid, id) {
+  const m = await load();
+  await m.deleteDoc(m.doc(db, 'users', uid, 'sheets', id));
+}
+export async function watchMeta(uid, cb) {
+  const m = await load();
+  return m.onSnapshot(m.doc(db, 'users', uid), s => cb(s.exists() ? s.data() : null), () => {});
+}
+export async function putMeta(uid, data) {
+  const m = await load();
+  await m.setDoc(m.doc(db, 'users', uid), data, { merge: true });
 }

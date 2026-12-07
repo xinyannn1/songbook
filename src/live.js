@@ -1,5 +1,6 @@
 // 表演者端：登入、發布公開歌本、開關點歌、即時收點歌
 import * as cloud from './cloud.js';
+import { startSync, stopSync, syncNow } from './sync.js';
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -17,6 +18,7 @@ export function initLive(c) {
     try { await cloud.signIn(); } catch (e) { $('#pubMsg').textContent = '登入失敗：' + (e.code || e.message) + '。如果是從主畫面開啟的 App，請改用 Safari 或 Chrome 開啟網址再登入一次。'; }
   };
   $('#pubLogout').onclick = async () => { await cloud.signOut(); };
+  $('#syncNow').onclick = () => syncNow();
   $('#pubSkipWant').checked = ls.get('sb.pubSkipWant', false);
   $('#pubSkipWant').onchange = e => ls.set('sb.pubSkipWant', e.target.checked);
   $('#pubBtn').onclick = publish;
@@ -45,6 +47,7 @@ export function initLive(c) {
     user = u;
     if (unwatch) { unwatch(); unwatch = null; }
     reqs = []; book = null;
+    if (u) startSync(u.uid); else stopSync();
     if (u) {
       try { book = await cloud.getMyBook(); } catch {}
       if (book) ls.set('sb.pubUrl', cloud.publicUrl(u.uid));
@@ -96,7 +99,7 @@ async function publish() {
   const songs = ctx.songs().filter(s => !(skip && s.status === 'want')).map(s => ({
     id: s.id, title: s.title, artist: s.artist || '', lang: s.lang || '', genre: s.genre || '', aka: s.aka || '',
   }));
-  const profile = ls.get('sb.profile', { name: '', links: [] });
+  const p0 = ls.get('sb.profile', null) || {}; const profile = { name: p0.name || '', links: Array.isArray(p0.links) ? p0.links : [] };
   if (!songs.length) { $('#pubMsg').textContent = '沒有可以公開的歌。取消勾選「不公開想學的歌」再試試。'; return; }
   $('#pubBtn').disabled = true; $('#pubMsg').textContent = '發布中…';
   try {

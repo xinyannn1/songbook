@@ -41,17 +41,31 @@ export async function loadAll() {
 
 const clean = s => { const { _k, ...rest } = s; return rest; };
 
-export async function put(song) {
-  if (mode === 'idb') return tx(await open(), 'readwrite', s => s.put(clean(song)));
-  mem.set(song.id, clean(song)); lsSave();
+// 本機修改會標記 dirty 並廣播，讓雲端同步知道要上傳；從雲端下載的不標記
+export const changes = new EventTarget();
+// seed：預載歌曲，修改時間記為最舊，和其他裝置合併時以使用者改過的版本為準
+const mark = (song, o) => { if (!o.fromCloud) { song.dirty = true; song.modAt = o.seed ? 1 : Date.now(); } };
+const emit = o => { if (!o.fromCloud) changes.dispatchEvent(new Event('change')); };
+
+export async function put(song, o = {}) {
+  mark(song, o);
+  if (mode === 'idb') await tx(await open(), 'readwrite', s => s.put(clean(song)));
+  else { mem.set(song.id, clean(song)); lsSave(); }
+  emit(o);
 }
-export async function putMany(songs) {
-  if (mode === 'idb') return tx(await open(), 'readwrite', s => songs.forEach(x => s.put(clean(x))));
-  songs.forEach(x => mem.set(x.id, clean(x))); lsSave();
+export async function putMany(songs, o = {}) {
+  songs.forEach(x => mark(x, o));
+  if (mode === 'idb') await tx(await open(), 'readwrite', s => songs.forEach(x => s.put(clean(x))));
+  else { songs.forEach(x => mem.set(x.id, clean(x))); lsSave(); }
+  emit(o);
 }
-export async function remove(id) {
-  if (mode === 'idb') return tx(await open(), 'readwrite', s => s.delete(id));
-  mem.delete(id); lsSave();
+export async function remove(id, o = {}) {
+  if (mode === 'idb') await tx(await open(), 'readwrite', s => s.delete(id));
+  else { mem.delete(id); lsSave(); }
+  if (!o.fromCloud) {
+    try { const d = JSON.parse(localStorage.getItem('sb.deleted') || '[]'); d.push({ id, at: Date.now() }); localStorage.setItem('sb.deleted', JSON.stringify(d.slice(-2000))); } catch {}
+  }
+  emit(o);
 }
 export const storageMode = () => mode;
 

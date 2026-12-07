@@ -1,9 +1,17 @@
 rules_version = '2';
 // 我的歌本：公開歌本與觀眾點歌
+// users/{uid}/...        每個人的完整歌本（雲端同步），只有本人能讀寫
 // books/{uid}            表演者的公開歌本，只有本人能寫，所有人能讀
 // books/{uid}/requests   觀眾點歌，登入（含匿名）即可新增，只有表演者能讀和刪
 service cloud.firestore {
   match /databases/{database}/documents {
+    // 每個人的完整歌本（雲端同步），只有本人能讀寫
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+      match /{sub=**} {
+        allow read, write: if request.auth != null && request.auth.uid == uid;
+      }
+    }
     match /books/{uid} {
       allow read: if true;
       allow write: if request.auth != null && request.auth.uid == uid

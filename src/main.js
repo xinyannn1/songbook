@@ -4,7 +4,8 @@ import { indexSong, parseQuery, matchSong } from './search.js';
 import { isYouTube, fetchInfo, guessSong } from './yt.js';
 import { ARTISTS, TITLE_AKA, PACK2, PACK3 } from './presets.js';
 import { KEYS, transposeKey } from './chords.js';
-import { initBusker, inSetlist, toggleSetlist, openStage, fmtDur, parseDur } from './busker.js';
+import { initBusker, inSetlist, toggleSetlist, openStage, fmtDur, parseDur, reloadBusker, remapSetlist } from './busker.js';
+import { initSync, metaChanged } from './sync.js';
 import { initLive } from './live.js';
 import { startAudience } from './audience.js';
 
@@ -73,7 +74,7 @@ async function init() {
   if (!songs.length && !localStorage.getItem('sb.seeded')) {
     const now = Date.now();
     songs = SAMPLES.map((s, i) => indexSong({ id: uid(), mv: '', karaoke: '', lyrics: '', sample: true, createdAt: now - i * 1000, updatedAt: now - i * 1000, ...s }));
-    await db.putMany(songs);
+    await db.putMany(songs, { seed: true });
     try { localStorage.setItem('sb.seeded', '1'); } catch {}
   }
   if (!localStorage.getItem('sb.enka1')) {
@@ -83,7 +84,7 @@ async function init() {
       id: uid(), title, artist, gender, aka, lang: '日文', genre: '演歌', tags: ['日本演歌'], status: 'want', key: 0,
       mv: '', karaoke: '', high: '', low: '', passaggio: '', notes: '', lyrics: '', createdAt: now - 10000 - i, updatedAt: now - 10000 - i,
     }));
-    if (add.length) { await db.putMany(add); songs.push(...add); }
+    if (add.length) { await db.putMany(add, { seed: true }); songs.push(...add); }
     try { localStorage.setItem('sb.enka1', '1'); } catch {}
   }
   await applyPack(PACK2, 'sb.pack2');
@@ -111,7 +112,7 @@ async function applyPack(pack, flag) {
     });
     songs.push(s); changed.push(s);
   });
-  if (changed.length) await db.putMany(changed);
+  if (changed.length) await db.putMany(changed, { seed: true });
   try { localStorage.setItem(flag, '1'); } catch {}
 }
 
@@ -321,7 +322,10 @@ async function compress(file) {
     const k = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight));
     const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
     const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
-    return c.toDataURL('image/jpeg', 0.82);
+    // 雲端每張圖上限約 1MB，太大就降低畫質
+    let q = 0.82, out = c.toDataURL('image/jpeg', q);
+    while (out.length > 850000 && q > 0.4) { q -= 0.12; out = c.toDataURL('image/jpeg', q); }
+    return out;
   } finally { URL.revokeObjectURL(url); }
 }
 $('#imgInput').addEventListener('change', async e => {
@@ -517,6 +521,17 @@ initBusker({
   save: async s => { s.updatedAt = s.updatedAt || Date.now(); indexSong(s); await db.put(s); },
   openSheet, closeSheet, toast, confirm: confirmBox, rerender: () => render(),
 });
+initSync({
+  songs: () => songs,
+  upsertLocal: async s => { indexSong(s); await db.put(s, { fromCloud: true }); const i = songs.findIndex(x => x.id === s.id); if (i >= 0) songs[i] = s; else songs.push(s); },
+  removeLocal: async (id, newId) => { await db.remove(id, { fromCloud: true }); songs = songs.filter(s => s.id !== id); if (newId) remapSetlist(id, newId); },
+  rerender: () => render(), reloadBusker,
+  onStatus: st => {
+    const t = { off: '雲端同步：未登入', syncing: '雲端同步中…', ok: '雲端同步：已同步 ' + new Date(st.at).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }), offline: '雲端同步：目前離線，連上網路後會自動同步', error: '雲端同步失敗：' + st.err }[st.state];
+    const el = document.querySelector('#syncState'); if (el) el.textContent = t;
+  },
+});
+addEventListener('sb-meta', () => metaChanged());
 initLive({
   songs: () => songs, find: id => songs.find(s => s.id === id), inSetlist, toggleSetlist,
   save: async s => { indexSong(s); await db.put(s); },

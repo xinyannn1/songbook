@@ -22,13 +22,27 @@ export function parseDur(v) {
 
 let ctx;
 let list = ls.get('sb.setlist', []); // [{id, done}]
-const saveList = () => { ls.set('sb.setlist', list); badge(); };
+const metaEvt = () => dispatchEvent(new Event('sb-meta'));
+const saveList = () => { ls.set('sb.setlist', list); badge(); metaEvt(); };
 
 export function initBusker(c) {
   ctx = c;
   list = list.filter(x => x && x.id);
   badge();
   bindSetlist(); bindStage(); bindQR(); bindProfile();
+}
+
+// 雲端同步下載了新的歌單或表演資訊時呼叫
+export function reloadBusker() {
+  list = ls.get('sb.setlist', []).filter(x => x && x.id); badge();
+  if (!$('#setlist').hidden) renderSetlist();
+  drawProfile();
+}
+// 合併重複歌曲時，把歌單裡的舊 ID 換成新 ID
+export function remapSetlist(oldId, newId) {
+  let hit = false;
+  list.forEach(x => { if (x.id === oldId) { x.id = newId; hit = true; } });
+  if (hit) { list = list.filter((x, i, a) => a.findIndex(y => y.id === x.id) === i); saveList(); }
 }
 
 /* ---------- 今日歌單 ---------- */
@@ -243,7 +257,9 @@ function drawKeep() { const b = $('#stBody'), r = b.scrollTop / Math.max(1, b.sc
 
 /* ---------- 觀眾 QR 與表演資訊 ---------- */
 const LINK_TYPES = ['Instagram', 'YouTube', 'Facebook', 'Threads', 'TikTok', '街口支付', 'LINE Pay', 'PayPal', '其他'];
-let profile = ls.get('sb.profile', { name: '', links: [] });
+const getProfile = () => { const p = ls.get('sb.profile', null) || {}; return { name: String(p.name || ''), links: Array.isArray(p.links) ? p.links : [] }; };
+let profile = getProfile();
+let drawProfile = () => {};
 
 function bindProfile() {
   const box = $('#pfLinks');
@@ -254,7 +270,8 @@ function bindProfile() {
       <input type="url" inputmode="url" placeholder="https://…" value="${esc(l.url)}" aria-label="連結網址">
       <button type="button" class="sl-x" aria-label="刪除連結">×</button></div>`).join('');
   };
-  const save = () => { ls.set('sb.profile', profile); };
+  const save = () => { ls.set('sb.profile', profile); metaEvt(); };
+  drawProfile = () => { profile = getProfile(); draw(); };
   $('#pfName').addEventListener('input', e => { profile.name = e.target.value; save(); });
   $('#pfAdd').onclick = () => { profile.links.push({ type: 'Instagram', url: '' }); save(); draw(); box.querySelector('.pf-row:last-child input')?.focus(); };
   box.addEventListener('input', e => {
@@ -284,7 +301,7 @@ function bindQR() {
     $('#qrCode').innerHTML = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
     $('#qrUrl').textContent = links[cur].url;
   };
-  $('#btnQR').onclick = () => { profile = ls.get('sb.profile', profile); cur = 0; show(); $('#qr').hidden = false; document.body.style.overflow = 'hidden'; wakeOn(); };
+  $('#btnQR').onclick = () => { profile = getProfile(); cur = 0; show(); $('#qr').hidden = false; document.body.style.overflow = 'hidden'; wakeOn(); };
   $('#qrClose').onclick = () => { $('#qr').hidden = true; document.body.style.overflow = ''; if ($('#stage').hidden) wakeOff(); };
   $('#qrTabs').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { cur = +b.dataset.i; show(); } });
 }
