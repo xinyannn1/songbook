@@ -1,5 +1,6 @@
 // 搜尋索引：歌名、歌手的拼音首字母、注音首字、完整拼音
 import { pinyin } from 'pinyin-pro';
+import { chartText } from './chords.js';
 
 const ZY_INIT = { b:'ㄅ',p:'ㄆ',m:'ㄇ',f:'ㄈ',d:'ㄉ',t:'ㄊ',n:'ㄋ',l:'ㄌ',g:'ㄍ',k:'ㄎ',h:'ㄏ',
   j:'ㄐ',q:'ㄑ',x:'ㄒ',r:'ㄖ',z:'ㄗ',c:'ㄘ',s:'ㄙ',zh:'ㄓ',ch:'ㄔ',sh:'ㄕ' };
@@ -48,7 +49,7 @@ export function indexSong(s) {
   const title = buildKeys(s.title), artist = buildKeys(s.artist), aka = buildKeys(s.aka);
   s._k = {
     plain: [s.title, s.artist, s.aka, s.genre, (s.tags || []).join(' '), s.notes].join('\n').toLowerCase(),
-    lyrics: (s.lyrics || '').toLowerCase(),
+    lyrics: ((s.lyrics || '') + '\n' + chartText(s.chords)).toLowerCase(),
     ini: title.ini + ' ' + artist.ini + ' ' + aka.ini,
     zy: title.zy + ' ' + artist.zy + ' ' + aka.zy,
     full: title.full + ' ' + artist.full + ' ' + aka.full,

@@ -19,7 +19,11 @@
     <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="var(--accent)"/><path d="M24 44V19l22-5v25" fill="none" stroke="#1a0f16" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="18" cy="44" r="7" fill="#1a0f16"/><circle cx="40" cy="39" r="7" fill="#1a0f16"/></svg>
     <div><h1>我的歌本</h1><p id="count" class="sub">載入中…</p></div>
   </div>
+  <div class="hbtns">
+  <button id="btnQR" class="icon-btn" aria-label="觀眾 QR Code"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 19h1M19 14h1"/></svg></button>
+  <button id="btnSetlist" class="icon-btn" aria-label="今日歌單"><svg viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M19 15v-9l2 1" /><circle cx="17.5" cy="16.5" r="2"/></svg><span id="slBadge" class="badge" hidden></span></button>
   <button id="btnSettings" class="icon-btn" aria-label="設定與備份"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg></button>
+  </div>
 </header>
 
 <div class="searchbar">
@@ -38,6 +42,8 @@
       <option value="title">歌名</option>
       <option value="artist">歌手</option>
       <option value="status">熟練度</option>
+      <option value="stale">最久沒唱</option>
+      <option value="played">最常唱</option>
     </select>
   </div>
 </div>
@@ -53,6 +59,11 @@
       <button type="button" class="text-btn" data-close>取消</button>
       <h2 id="edTitle">新增歌曲</h2>
       <button type="submit" class="text-btn strong">儲存</button>
+    </div>
+    <div class="btnrow ed-actions" id="edActions" hidden>
+      <button type="button" class="btn" id="edStage">▶ 演出模式</button>
+      <button type="button" class="btn" id="edSetlist">＋ 加入今日歌單</button>
+      <span class="hint" id="edStats"></span>
     </div>
 
     <section class="grp">
@@ -108,6 +119,24 @@
     </section>
 
     <section class="grp">
+      <h3>和弦譜與演奏資訊</h3>
+      <div class="row4">
+        <label class="fld"><span>原調</span><select name="origKey"></select></label>
+        <label class="fld"><span>Capo</span><input name="capo" type="number" inputmode="numeric" min="0" max="11" placeholder="0"></label>
+        <label class="fld"><span>BPM</span><input name="bpm" type="number" inputmode="numeric" min="30" max="300" placeholder="如 90"></label>
+        <label class="fld"><span>長度</span><input name="duration" placeholder="4:00" inputmode="numeric" autocomplete="off"></label>
+      </div>
+      <label class="fld"><span>和弦譜（自己輸入）</span>
+        <textarea name="chords" rows="8" class="mono" placeholder="[C]月亮代表[G]我的心&#10;或把和弦寫在歌詞的上一行：&#10;C        G&#10;月亮代表我的心&#10;{c: 副歌}"></textarea></label>
+      <p class="hint">兩種寫法都可以：用 [C] 把和弦夾在歌詞裡，或把和弦寫在歌詞上一行。{c: 副歌} 會顯示成段落標題。演出模式可以一鍵移調。</p>
+      <div class="fld"><span>譜圖片</span>
+        <div class="thumbs" id="thumbs"></div>
+        <label class="btn"><input type="file" id="imgInput" accept="image/*" multiple hidden>＋ 上傳譜圖片</label>
+      </div>
+      <p class="hint">圖片會壓縮後存在這台裝置，沒網路也能看。</p>
+    </section>
+
+    <section class="grp">
       <h3>歌詞（自行貼上，可用來搜尋）</h3>
       <label class="fld"><textarea name="lyrics" rows="6" placeholder="貼上歌詞"></textarea></label>
     </section>
@@ -132,6 +161,13 @@
       </div>
     </section>
     <section class="grp">
+      <h3>街頭表演資訊（顯示在觀眾 QR）</h3>
+      <label class="fld"><span>藝名</span><input id="pfName" autocomplete="off" placeholder="例如：阿新的街頭歌本"></label>
+      <div id="pfLinks"></div>
+      <button type="button" class="btn" id="pfAdd">＋ 新增連結</button>
+      <p class="hint">可以放 Instagram、YouTube、Facebook，或街口支付、LINE Pay、PayPal 的收款連結。</p>
+    </section>
+    <section class="grp">
       <h3>備份</h3>
       <p class="hint">歌本只存在這台裝置的瀏覽器裡。換手機或清除瀏覽資料前，請先匯出備份。</p>
       <div class="btnrow">
@@ -151,6 +187,54 @@
       <p class="hint" id="installHint">iPhone：在 Safari 按「分享」→「加入主畫面」。Android：在 Chrome 選單選「安裝應用程式」。安裝後沒有網路也能開。</p>
       <button type="button" class="btn" id="btnInstall" hidden>立即安裝</button>
     </section>
+  </div>
+</div>
+
+<!-- Setlist -->
+<div id="setlist" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="slTitle">
+  <div class="sheet-body">
+    <div class="sheet-head">
+      <span></span><h2 id="slTitle">今日歌單</h2>
+      <button type="button" class="text-btn strong" data-close>完成</button>
+    </div>
+    <p class="sl-sum" id="slSum"></p>
+    <ol class="sl-list" id="slList"></ol>
+    <div class="btnrow">
+      <button type="button" class="btn primary" id="slStart">▶ 開始演出</button>
+      <button type="button" class="btn" id="slReset">全部改回未唱</button>
+      <button type="button" class="btn" id="slClear">清空歌單</button>
+    </div>
+    <p class="hint">按住左邊的 ≡ 拖曳排序。在歌本清單按「＋歌單」加歌。</p>
+  </div>
+</div>
+
+<!-- Stage / performance view -->
+<div id="stage" class="stage" hidden role="dialog" aria-modal="true" aria-labelledby="stTitle">
+  <div class="st-top">
+    <button type="button" class="st-btn" id="stClose" aria-label="離開演出模式">✕</button>
+    <div class="st-head"><h2 id="stTitle"></h2><p id="stMeta"></p></div>
+    <span class="st-pos" id="stPos"></span>
+  </div>
+  <div class="st-body" id="stBody"></div>
+  <div class="st-bar">
+    <button type="button" class="st-btn" id="stPrev" aria-label="上一首">◀</button>
+    <div class="st-grp"><button type="button" class="st-btn" id="stFontDn" aria-label="字變小">A−</button><button type="button" class="st-btn" id="stFontUp" aria-label="字變大">A+</button></div>
+    <div class="st-grp"><button type="button" class="st-btn" id="stTrDn" aria-label="降半音">♭</button><output id="stKey">原調</output><button type="button" class="st-btn" id="stTrUp" aria-label="升半音">♯</button></div>
+    <button type="button" class="st-btn" id="stChords" aria-pressed="true">和弦</button>
+    <div class="st-grp"><button type="button" class="st-btn" id="stSlow" aria-label="捲動變慢">−</button><button type="button" class="st-btn play" id="stPlay" aria-label="自動捲動">▶</button><button type="button" class="st-btn" id="stFast" aria-label="捲動變快">+</button></div>
+    <button type="button" class="st-btn" id="stDone">✓ 已唱</button>
+    <button type="button" class="st-btn" id="stNext" aria-label="下一首">▶▶</button>
+  </div>
+</div>
+
+<!-- Audience QR -->
+<div id="qr" class="stage qr" hidden role="dialog" aria-modal="true" aria-labelledby="qrName">
+  <div class="st-top"><button type="button" class="st-btn" id="qrClose" aria-label="關閉">✕</button></div>
+  <div class="qr-body">
+    <h2 id="qrName"></h2>
+    <div class="qr-tabs" id="qrTabs"></div>
+    <div class="qr-code" id="qrCode"></div>
+    <p class="qr-url" id="qrUrl"></p>
   </div>
 </div>
 

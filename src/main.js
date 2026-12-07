@@ -3,6 +3,8 @@ import * as db from './db.js';
 import { indexSong, parseQuery, matchSong } from './search.js';
 import { isYouTube, fetchInfo, guessSong } from './yt.js';
 import { ARTISTS, TITLE_AKA, PACK2, PACK3 } from './presets.js';
+import { KEYS, transposeKey } from './chords.js';
+import { initBusker, inSetlist, toggleSetlist, openStage, fmtDur, parseDur } from './busker.js';
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -112,6 +114,7 @@ async function applyPack(pack, flag) {
 }
 
 /* ---------- 清單 ---------- */
+function shortDate(t) { if (!t) return ''; const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; }
 function keyLabel(k) { return !k ? '原調' : (k > 0 ? '+' : '−') + Math.abs(k) + ' Key'; }
 function hl(text, terms) {
   let out = esc(text);
@@ -150,7 +153,9 @@ function filtered() {
     title: (a, b) => a.s.title.localeCompare(b.s.title, 'zh-Hant-TW-u-co-zhuyin'),
     artist: (a, b) => (a.s.artist || '').localeCompare(b.s.artist || '', 'zh-Hant-TW-u-co-zhuyin'),
     status: (a, b) => (order[a.s.status] ?? 9) - (order[b.s.status] ?? 9),
-  }[state.sort];
+    stale: (a, b) => (a.s.lastPlayed || 0) - (b.s.lastPlayed || 0),
+    played: (a, b) => (b.s.playCount || 0) - (a.s.playCount || 0) || (b.s.lastPlayed || 0) - (a.s.lastPlayed || 0),
+  }[state.sort] || ((a, b) => b.s.updatedAt - a.s.updatedAt);
   rows.sort((a, b) => (terms.length ? b.score - a.score : 0) || cmp(a, b));
   return { rows, terms };
 }
@@ -190,6 +195,12 @@ function render() {
         ${s.lang ? `<span class="pill">${esc(s.lang)}</span>` : ''}
         ${s.genre ? `<span class="pill">${esc(s.genre)}</span>` : ''}
         ${(s.tags || []).map(t => `<span class="pill">#${esc(t)}</span>`).join('')}
+        ${s.chords ? '<span class="pill">和弦譜</span>' : ''}${(s.sheets || []).length ? `<span class="pill">譜圖 ${s.sheets.length}</span>` : ''}
+        ${s.playCount ? `<span class="pill">唱過 ${s.playCount} 次 · ${shortDate(s.lastPlayed)}</span>` : ''}
+      </div>
+      <div class="acts">
+        <button type="button" class="act" data-act="stage">▶ 演出</button>
+        <button type="button" class="act" data-act="setlist" aria-pressed="${inSetlist(s.id)}">${inSetlist(s.id) ? '✓ 在歌單' : '＋ 歌單'}</button>
       </div>
       ${sn ? `<div class="snip">歌詞：${hl(sn, [lyricHit])}</div>` : ''}
     </article>`;
@@ -221,6 +232,13 @@ $('#fTag').addEventListener('change', e => { state.tag = e.target.value; render(
 $('#fSort').addEventListener('change', e => { state.sort = e.target.value; try { localStorage.setItem('sb.sort', state.sort); } catch {} render(); });
 $('#list').addEventListener('click', e => {
   if (e.target.closest('a')) return;
+  const act = e.target.closest('[data-act]');
+  if (act) {
+    const id = act.closest('.song').dataset.id;
+    if (act.dataset.act === 'stage') openStage(id, inSetlist(id));
+    else { const on = toggleSetlist(id); toast(on ? '已加入今日歌單' : '已移出今日歌單'); render(); }
+    return;
+  }
   const c = e.target.closest('.song'); if (c) openEditor(songs.find(s => s.id === c.dataset.id));
 });
 $('#list').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('song')) e.target.click(); });
@@ -234,6 +252,8 @@ document.querySelectorAll('.sheet').forEach(sh => {
 });
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
+  if (!$('#qr').hidden) { $('#qrClose').click(); return; }
+  if (!$('#stage').hidden) return;
   const open = [...document.querySelectorAll('.sheet')].reverse().find(s => !s.hidden);
   if (open) closeSheet(open);
 });
@@ -259,13 +279,21 @@ form.lang.innerHTML = `<option value="">未選</option>` + LANGS.map(l => `<opti
 $('#notes').innerHTML = NOTES.map(n => `<option value="${n}">`).join('');
 $('#genreList').innerHTML = GENRES.map(g => `<option value="${esc(g)}">`).join('');
 $('#genderSeg').innerHTML = GENDERS.map(g => `<button type="button" role="radio" data-v="${g.v}">${g.label}</button>`).join('');
+form.origKey.innerHTML = `<option value="">未填</option>` + KEYS.map(k => `<option>${k}</option>`).join('') + KEYS.map(k => `<option>${k}m</option>`).join('');
 $('#statusSeg').innerHTML = STATUS.map(s => `<button type="button" role="radio" data-v="${s.v}" style="--sc:${s.c}">${s.label}</button>`).join('');
 
 function openEditor(song) {
   editing = song || null;
-  draft = song ? { ...song, tags: [...(song.tags || [])] } : { tags: [], status: 'want', key: 0, lang: '', mv: '', karaoke: '' };
+  draft = song ? { ...song, tags: [...(song.tags || [])], sheets: [...(song.sheets || [])] } : { tags: [], sheets: [], status: 'want', key: 0, lang: '', mv: '', karaoke: '' };
   $('#edTitle').textContent = song ? '編輯歌曲' : '新增歌曲';
-  for (const f of ['mv', 'karaoke', 'title', 'artist', 'aka', 'lang', 'genre', 'high', 'low', 'passaggio', 'notes', 'lyrics']) form[f].value = draft[f] || '';
+  for (const f of ['mv', 'karaoke', 'title', 'artist', 'aka', 'lang', 'genre', 'high', 'low', 'passaggio', 'notes', 'lyrics', 'origKey', 'chords']) form[f].value = draft[f] || '';
+  form.capo.value = draft.capo || ''; form.bpm.value = draft.bpm || ''; form.duration.value = draft.duration ? fmtDur(draft.duration) : '';
+  $('#edActions').hidden = !song;
+  if (song) {
+    $('#edSetlist').textContent = inSetlist(song.id) ? '✓ 已在今日歌單' : '＋ 加入今日歌單';
+    $('#edStats').textContent = song.playCount ? `唱過 ${song.playCount} 次，上次 ${new Date(song.lastPlayed).toLocaleDateString('zh-TW')}` : '還沒有演唱紀錄';
+  }
+  renderThumbs();
   $('#mvHint').textContent = ''; $('#karaokeHint').textContent = '';
   $('#btnDelete').hidden = !song;
   const artists = [...new Set(songs.map(s => s.artist).filter(Boolean))];
@@ -276,6 +304,32 @@ function openEditor(song) {
   if (!song) setTimeout(() => form.mv.focus(), 50);
 }
 $('#btnAdd').addEventListener('click', () => openEditor(null));
+
+function renderThumbs() {
+  $('#thumbs').innerHTML = draft.sheets.map((src, i) => `<div class="thumb"><img src="${esc(src)}" alt="譜圖片 ${i + 1}"><button type="button" data-i="${i}" aria-label="刪除譜圖片 ${i + 1}">×</button></div>`).join('');
+}
+$('#thumbs').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) { draft.sheets.splice(+b.dataset.i, 1); renderThumbs(); } });
+// 壓縮圖片：長邊最多 1800px，存成 JPEG
+async function compress(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const k = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.82);
+  } finally { URL.revokeObjectURL(url); }
+}
+$('#imgInput').addEventListener('change', async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  for (const f of files) { try { draft.sheets.push(await compress(f)); } catch { toast('有一張圖片讀不到'); } }
+  renderThumbs();
+});
+$('#edStage').addEventListener('click', async () => { const s = await saveForm(); if (s) openStage(s.id, inSetlist(s.id)); });
+$('#edSetlist').addEventListener('click', () => {
+  if (!editing) return; const on = toggleSetlist(editing.id);
+  $('#edSetlist').textContent = on ? '✓ 已在今日歌單' : '＋ 加入今日歌單'; render();
+});
 
 function renderStatus() {
   $('#statusSeg').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.v === draft.status));
@@ -349,12 +403,21 @@ async function onLink(field) {
 
 form.addEventListener('submit', async e => {
   e.preventDefault();
+  const wasNew = !editing;
+  if (await saveForm()) toast(wasNew ? '已加入歌本' : '已更新');
+});
+
+async function saveForm() {
   if ($('#tagInput').value.trim()) addTag($('#tagInput').value);
   const title = form.title.value.trim();
-  if (!title) { toast('請填寫歌名'); form.title.focus(); return; }
+  if (!title) { toast('請填寫歌名'); form.title.focus(); return null; }
   const now = Date.now();
   const s = { ...draft, id: draft.id || uid(), createdAt: draft.createdAt || now, updatedAt: now, title };
-  for (const f of ['mv', 'karaoke', 'artist', 'aka', 'lang', 'genre', 'high', 'low', 'passaggio', 'notes', 'lyrics']) s[f] = form[f].value.trim();
+  for (const f of ['mv', 'karaoke', 'artist', 'aka', 'lang', 'genre', 'high', 'low', 'passaggio', 'notes', 'lyrics', 'origKey']) s[f] = form[f].value.trim();
+  s.chords = form.chords.value.replace(/\s+$/, '');
+  s.capo = Math.max(0, Math.min(11, parseInt(form.capo.value) || 0));
+  s.bpm = Math.max(0, Math.min(300, parseInt(form.bpm.value) || 0));
+  s.duration = parseDur(form.duration.value);
   s.high = s.high.toUpperCase(); s.low = s.low.toUpperCase(); s.passaggio = s.passaggio.toUpperCase();
   delete s.sample;
   indexSong(s);
@@ -362,8 +425,9 @@ form.addEventListener('submit', async e => {
   const i = songs.findIndex(x => x.id === s.id);
   if (i >= 0) songs[i] = s; else songs.unshift(s);
   closeSheet($('#editor'));
-  render(); toast(editing ? '已更新' : '已加入歌本');
-});
+  render();
+  return s;
+}
 
 $('#btnDelete').addEventListener('click', async () => {
   if (!editing || !(await confirmBox(`確定刪除「${editing.title}」？`))) return;
@@ -412,7 +476,9 @@ $('#fileImport').addEventListener('change', async e => {
     const list = Array.isArray(data) ? data : data.songs;
     if (!Array.isArray(list)) throw 0;
     const valid = list.filter(s => s && typeof s.title === 'string' && s.title.trim()).map(s => indexSong({
-      id: String(s.id || uid()), title: s.title.trim(), artist: String(s.artist || ''), aka: String(s.aka || ''), gender: GD[s.gender] ? s.gender : '', lang: String(s.lang || ''), genre: String(s.genre || ''),
+      id: String(s.id || uid()), title: s.title.trim(), chords: String(s.chords || ''), origKey: String(s.origKey || ''),
+      capo: parseInt(s.capo) || 0, bpm: parseInt(s.bpm) || 0, duration: parseInt(s.duration) || 0, playCount: parseInt(s.playCount) || 0, lastPlayed: +s.lastPlayed || 0,
+      sheets: Array.isArray(s.sheets) ? s.sheets.filter(x => typeof x === 'string' && x.startsWith('data:image/')) : [], artist: String(s.artist || ''), aka: String(s.aka || ''), gender: GD[s.gender] ? s.gender : '', lang: String(s.lang || ''), genre: String(s.genre || ''),
       tags: Array.isArray(s.tags) ? s.tags.map(String) : [], mv: String(s.mv || ''), karaoke: String(s.karaoke || ''),
       status: ST[s.status] ? s.status : 'want', key: Math.max(-12, Math.min(12, parseInt(s.key) || 0)),
       high: String(s.high || ''), low: String(s.low || ''), passaggio: String(s.passaggio || ''), notes: String(s.notes || ''), lyrics: String(s.lyrics || ''),
@@ -439,4 +505,9 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   try { navigator.serviceWorker?.register('sw.js').catch(() => {}); } catch {}
 }
 
+initBusker({
+  find: id => songs.find(s => s.id === id),
+  save: async s => { s.updatedAt = s.updatedAt || Date.now(); indexSong(s); await db.put(s); },
+  openSheet, closeSheet, toast, confirm: confirmBox, rerender: () => render(),
+});
 init();
