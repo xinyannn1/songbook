@@ -224,8 +224,6 @@ function renderFilters() {
     `<button class="chip" data-v="${s.v}" aria-pressed="${state.status === s.v}">${s.label}<span class="n">${counts[s.v] || 0}</span></button>`).join('');
   const langs = [...new Set(songs.map(s => s.lang).filter(Boolean))];
   $('#fLang').innerHTML = `<option value="">所有語言</option>` + langs.map(l => `<option ${l === state.lang ? 'selected' : ''}>${esc(l)}</option>`).join('');
-  const genres = [...new Set([...songs.map(s => s.genre).filter(Boolean)])].sort((a, b) => a === '演歌' ? -1 : b === '演歌' ? 1 : a.localeCompare(b, 'zh-Hant'));
-  $('#fGenre').innerHTML = `<option value="">所有曲風</option>` + genres.map(g => `<option value="${esc(g)}" ${g === state.genre ? 'selected' : ''}>${esc(g)}</option>`).join('');
   $('#fGender').innerHTML = `<option value="">所有歌手</option>` + GENDERS.map(g => `<option value="${g.v}" ${g.v === state.gender ? 'selected' : ''}>${g.label}</option>`).join('');
   const tags = allTags();
   if (state.tag && !tags.includes(state.tag)) state.tag = '';
@@ -236,7 +234,6 @@ const allTags = () => [...new Set(songs.flatMap(s => s.tags || []))].sort((a, b)
 $('#q').addEventListener('input', e => { state.q = e.target.value; render(); });
 $('#statusChips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) { state.status = b.dataset.v; render(); } });
 $('#fLang').addEventListener('change', e => { state.lang = e.target.value; render(); });
-$('#fGenre').addEventListener('change', e => { state.genre = e.target.value; render(); });
 $('#fGender').addEventListener('change', e => { state.gender = e.target.value; render(); });
 $('#fTag').addEventListener('change', e => { state.tag = e.target.value; render(); });
 $('#fSort').addEventListener('change', e => { state.sort = e.target.value; try { localStorage.setItem('sb.sort', state.sort); } catch {} render(); });
@@ -543,10 +540,12 @@ $('#btnDelete').addEventListener('click', async () => {
 function applyTheme(t) {
   const sys = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   document.documentElement.dataset.theme = t === 'auto' ? sys : t;
-  document.querySelector('meta[name=theme-color]').content = document.documentElement.dataset.theme === 'light' ? '#faf6f8' : '#16111c';
+  document.querySelector('meta[name=theme-color]').content = document.documentElement.dataset.theme === 'light' ? '#f1ede8' : '#2a2827';
   $('#themeSeg').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.v === t));
 }
-let theme = (() => { try { return localStorage.getItem('sb.theme'); } catch { return null; } })() || 'dark';
+// 改版為莫蘭迪淺色預設：舊版存的外觀設定重設一次
+try { if (!localStorage.getItem('sb.morandi')) { localStorage.removeItem('sb.theme'); localStorage.setItem('sb.morandi', '1'); } } catch {}
+let theme = (() => { try { return localStorage.getItem('sb.theme'); } catch { return null; } })() || 'light';
 applyTheme(theme);
 matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => theme === 'auto' && applyTheme('auto'));
 $('#themeSeg').addEventListener('click', e => {
