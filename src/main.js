@@ -4,7 +4,7 @@ import { indexSong, parseQuery, matchSong } from './search.js';
 import { isYouTube, fetchInfo, guessSong } from './yt.js';
 import { ARTISTS, TITLE_AKA, PACK2, PACK3 } from './presets.js';
 import { KEYS, transposeKey } from './chords.js';
-import { initBusker, inSetlist, toggleSetlist, openStage, fmtDur, parseDur, reloadBusker, remapSetlist, setlistName, allSetlists, inList, toggleInList } from './busker.js';
+import { initBusker, inSetlist, toggleSetlist, openStage, fmtDur, parseDur, reloadBusker, remapSetlist, setlistName, allSetlists, inList, toggleInList, createSetlist } from './busker.js';
 import { initSync, metaChanged } from './sync.js';
 import { initLive } from './live.js';
 import { startAudience } from './audience.js';
@@ -205,7 +205,7 @@ function render() {
       </div>
       <div class="acts">
         <button type="button" class="act" data-act="stage">▶ 演出</button>
-        <button type="button" class="act" data-act="setlist" aria-pressed="${inSetlist(s.id)}">${inSetlist(s.id) ? '✓ 在歌單' : '＋ 歌單'}</button>
+        ${(() => { const n = allSetlists().filter(l => inList(l.id, s.id)).length; return `<button type="button" class="act" data-act="setlist" aria-pressed="${n > 0}">${n ? `✓ 在 ${n} 個歌單` : '＋ 歌單'}</button>`; })()}
       </div>
       ${sn ? `<div class="snip">歌詞：${hl(sn, [lyricHit])}</div>` : ''}
     </article>`;
@@ -241,7 +241,7 @@ $('#list').addEventListener('click', e => {
   if (act) {
     const id = act.closest('.song').dataset.id;
     if (act.dataset.act === 'stage') openStage(id, inSetlist(id));
-    else { const on = toggleSetlist(id); toast(on ? `已加入「${setlistName()}」` : `已移出「${setlistName()}」`); render(); }
+    else openPickList(id);
     return;
   }
   const c = e.target.closest('.song'); if (c) openEditor(songs.find(s => s.id === c.dataset.id));
@@ -333,6 +333,27 @@ $('#imgInput').addEventListener('change', async e => {
   renderThumbs();
 });
 $('#edStage').addEventListener('click', async () => { const s = await saveForm(); if (s) openStage(s.id, inSetlist(s.id)); });
+// 歌曲卡片「＋ 歌單」：選擇加入哪個歌單，或新建歌單
+let pickSong = null;
+function drawPickList() {
+  const s = songs.find(x => x.id === pickSong); if (!s) return;
+  $('#plTitle').textContent = `把「${s.title}」加入歌單`;
+  $('#plList').innerHTML = allSetlists().map(l => { const on = inList(l.id, s.id); return `<button type="button" class="pl-item" aria-pressed="${on}" data-l="${esc(l.id)}"><span>${esc(l.name)} <small>${l.n} 首</small></span><span class="ck">${on ? '✓' : ''}</span></button>`; }).join('');
+}
+function openPickList(id) { pickSong = id; $('#plName').value = ''; drawPickList(); openSheet($('#pickList')); }
+$('#plList').addEventListener('click', e => {
+  const b = e.target.closest('[data-l]'); if (!b) return;
+  const on = toggleInList(b.dataset.l, pickSong);
+  toast(on ? `已加入「${b.querySelector('span').firstChild.textContent.trim()}」` : '已移出歌單');
+  drawPickList(); render();
+});
+$('#plNew').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('#plName').value.trim(); if (!name) { $('#plName').focus(); return; }
+  createSetlist(name, pickSong); $('#plName').value = '';
+  toast(`已建立「${name}」並加入`); drawPickList(); render();
+});
+
 // 編輯畫面：勾選要加入哪些歌單
 function renderEdLists() {
   const ls = allSetlists();

@@ -45,6 +45,14 @@ export function toggleInList(listId, songId) {
   saveList();
   return l.items.some(x => x.id === songId);
 }
+// 新建歌單並把歌放進去（不切換目前的歌單）
+export function createSetlist(name, songId) {
+  cur().items = list;
+  const nl = { id: 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: String(name).slice(0, 40), items: songId ? [{ id: songId, done: false }] : [] };
+  store.lists.push(nl);
+  saveList();
+  return nl.id;
+}
 function switchTo(id) { cur().items = list; store.active = id; list = cur().items; saveList(); }
 
 export function initBusker(c) {

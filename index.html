@@ -284,6 +284,19 @@
   </div>
 </div>
 
+<!-- 選擇加入哪個歌單 -->
+<div id="pickList" class="sheet center" hidden role="dialog" aria-modal="true" aria-labelledby="plTitle">
+  <div class="sheet-body small">
+    <h2 id="plTitle" class="pl-title"></h2>
+    <div class="pl-list" id="plList"></div>
+    <form class="sl-namerow" id="plNew">
+      <input id="plName" maxlength="40" placeholder="新歌單名稱" aria-label="新歌單名稱" autocomplete="off">
+      <button type="submit" class="btn primary">＋ 新建</button>
+    </form>
+    <div class="btnrow end"><button type="button" class="btn" data-close>完成</button></div>
+  </div>
+</div>
+
 <div id="confirm" class="sheet center" hidden role="alertdialog" aria-modal="true" aria-labelledby="cfMsg">
   <div class="sheet-body small">
     <p id="cfMsg"></p>
