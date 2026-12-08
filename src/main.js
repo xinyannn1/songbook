@@ -4,7 +4,7 @@ import { indexSong, parseQuery, matchSong } from './search.js';
 import { isYouTube, fetchInfo, guessSong } from './yt.js';
 import { ARTISTS, TITLE_AKA, PACK2, PACK3 } from './presets.js';
 import { KEYS, transposeKey } from './chords.js';
-import { initBusker, inSetlist, toggleSetlist, openStage, fmtDur, parseDur, reloadBusker, remapSetlist, setlistName, allSetlists, inList, toggleInList, createSetlist } from './busker.js';
+import { initBusker, inSetlist, toggleSetlist, openStage, fmtDur, parseDur, reloadBusker, remapSetlist, setlistName, allSetlists, inList, toggleInList, createSetlist, setInList } from './busker.js';
 import { initSync, metaChanged } from './sync.js';
 import { initLive } from './live.js';
 import { startAudience } from './audience.js';
@@ -65,7 +65,7 @@ const ENKA = [
 ];
 
 let songs = [];
-const state = { q: '', status: 'all', lang: '', genre: '', gender: '', tag: '', sort: localStorage.getItem('sb.sort') || 'updated' };
+const state = { sel: null, q: '', status: 'all', lang: '', genre: '', gender: '', tag: '', sort: localStorage.getItem('sb.sort') || 'updated' };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 /* ---------- 載入 ---------- */
@@ -167,9 +167,12 @@ function filtered() {
 const ICON_PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/></svg>';
 const ICON_MIC = '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>';
 
+let lastRows = [];
 function render() {
   renderFilters();
   const { rows, terms } = filtered();
+  lastRows = rows;
+  if (state.sel) { for (const id of state.sel) if (!songs.some(s => s.id === id)) state.sel.delete(id); renderSelBar(); }
   const n = songs.length;
   $('#count').textContent = n ? `${n} 首歌` + (rows.length !== n ? `，顯示 ${rows.length} 首` : '') : '還沒有歌';
   const list = $('#list');
@@ -184,7 +187,9 @@ function render() {
   list.innerHTML = rows.map(({ s, lyricHit }) => {
     const st = ST[s.status];
     const sn = lyricHit ? snippet(s.lyrics, lyricHit) : '';
-    return `<article class="song" data-id="${esc(s.id)}" style="--sc:${st ? st.c : 'var(--line)'}" tabindex="0">
+    const on = state.sel?.has(s.id);
+    return `<article class="song" data-id="${esc(s.id)}" style="--sc:${st ? st.c : 'var(--line)'}" tabindex="0"${state.sel ? ` role="checkbox" aria-checked="${!!on}"` : ''}>
+      <span class="sck" aria-hidden="true">${on ? '✓' : ''}</span>
       <div class="t">${hl(s.title, terms)}</div>
       <div class="links">
         <a class="lk mv ${s.mv ? '' : 'off'}" href="${esc(s.mv)}" target="_blank" rel="noopener" aria-label="原曲 MV">${ICON_PLAY}</a>
@@ -236,6 +241,15 @@ $('#fGender').addEventListener('change', e => { state.gender = e.target.value; r
 $('#fTag').addEventListener('change', e => { state.tag = e.target.value; render(); });
 $('#fSort').addEventListener('change', e => { state.sort = e.target.value; try { localStorage.setItem('sb.sort', state.sort); } catch {} render(); });
 $('#list').addEventListener('click', e => {
+  if (state.sel) {
+    const c = e.target.closest('.song'); if (!c) return;
+    e.preventDefault();
+    const id = c.dataset.id, on = !state.sel.has(id);
+    if (on) state.sel.add(id); else state.sel.delete(id);
+    c.setAttribute('aria-checked', on); c.querySelector('.sck').textContent = on ? '✓' : '';
+    renderSelBar();
+    return;
+  }
   if (e.target.closest('a')) return;
   const act = e.target.closest('[data-act]');
   if (act) {
@@ -246,7 +260,51 @@ $('#list').addEventListener('click', e => {
   }
   const c = e.target.closest('.song'); if (c) openEditor(songs.find(s => s.id === c.dataset.id));
 });
-$('#list').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('song')) e.target.click(); });
+$('#list').addEventListener('keydown', e => { if ((e.key === 'Enter' || (e.key === ' ' && state.sel)) && e.target.classList.contains('song')) { e.preventDefault(); e.target.click(); } });
+
+/* ---------- 多選 ---------- */
+function setSelecting(on) {
+  state.sel = on ? new Set() : null;
+  document.body.classList.toggle('selecting', on);
+  $('#btnSelect').setAttribute('aria-pressed', on);
+  $('#selBar').hidden = !on;
+  render();
+}
+function renderSelBar() {
+  const n = state.sel.size;
+  $('#selCount').textContent = `已選 ${n} 首`;
+  const all = lastRows.length && lastRows.every(r => state.sel.has(r.s.id));
+  $('#selAll').textContent = all ? '全不選' : (lastRows.length < songs.length ? `全選 ${lastRows.length} 首` : '全選');
+  ['#selList', '#selStatus', '#selDel'].forEach(k => $(k).disabled = !n);
+}
+$('#btnSelect').addEventListener('click', () => setSelecting(!state.sel));
+$('#selDone').addEventListener('click', () => setSelecting(false));
+$('#selAll').addEventListener('click', () => {
+  const all = lastRows.every(r => state.sel.has(r.s.id));
+  lastRows.forEach(r => all ? state.sel.delete(r.s.id) : state.sel.add(r.s.id));
+  render();
+});
+$('#selList').addEventListener('click', () => { if (state.sel.size) openPickList([...state.sel]); });
+$('#selStatus').addEventListener('click', () => {
+  if (!state.sel.size) return;
+  $('#psTitle').textContent = `把 ${state.sel.size} 首歌的熟練度改成`;
+  $('#psList').innerHTML = STATUS.map(x => `<button type="button" class="pl-item" data-v="${x.v}" style="color:${x.c}"><span>${x.label}</span></button>`).join('');
+  openSheet($('#pickStatus'));
+});
+$('#psList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-v]'); if (!b) return;
+  const v = b.dataset.v, now = Date.now(), upd = [];
+  for (const s of songs) if (state.sel.has(s.id) && s.status !== v) { s.status = v; s.updatedAt = now; upd.push(s); }
+  if (upd.length) await db.putMany(upd);
+  closeSheet($('#pickStatus')); render();
+  toast(`已把 ${state.sel.size} 首改成「${ST[v].label}」`);
+});
+$('#selDel').addEventListener('click', async () => {
+  const n = state.sel.size; if (!n || !(await confirmBox(`確定刪除選取的 ${n} 首歌？刪除後無法復原。`))) return;
+  for (const id of state.sel) await db.remove(id);
+  songs = songs.filter(s => !state.sel.has(s.id));
+  state.sel.clear(); render(); toast(`已刪除 ${n} 首`);
+});
 
 /* ---------- 面板 ---------- */
 let lastFocus = null;
@@ -261,6 +319,7 @@ document.addEventListener('keydown', e => {
   if (!$('#stage').hidden) return;
   const open = [...document.querySelectorAll('.sheet')].reverse().find(s => !s.hidden);
   if (open) closeSheet(open);
+  else if (state.sel) setSelecting(false);
 });
 
 function toast(msg) {
@@ -334,24 +393,33 @@ $('#imgInput').addEventListener('change', async e => {
 });
 $('#edStage').addEventListener('click', async () => { const s = await saveForm(); if (s) openStage(s.id, inSetlist(s.id)); });
 // 歌曲卡片「＋ 歌單」：選擇加入哪個歌單，或新建歌單
-let pickSong = null;
+// 多選時 pickIds 為多首：全部都在 → ✓（點了整批移出）；部分在 → –（點了補齊）
+let pickIds = [];
 function drawPickList() {
-  const s = songs.find(x => x.id === pickSong); if (!s) return;
-  $('#plTitle').textContent = `把「${s.title}」加入歌單`;
-  $('#plList').innerHTML = allSetlists().map(l => { const on = inList(l.id, s.id); return `<button type="button" class="pl-item" aria-pressed="${on}" data-l="${esc(l.id)}"><span>${esc(l.name)} <small>${l.n} 首</small></span><span class="ck">${on ? '✓' : ''}</span></button>`; }).join('');
+  pickIds = pickIds.filter(id => songs.some(x => x.id === id)); if (!pickIds.length) return;
+  const one = pickIds.length === 1 ? songs.find(x => x.id === pickIds[0]) : null;
+  $('#plTitle').textContent = one ? `把「${one.title}」加入歌單` : `把 ${pickIds.length} 首歌加入／移出歌單`;
+  $('#plList').innerHTML = allSetlists().map(l => {
+    const k = pickIds.filter(id => inList(l.id, id)).length, all = k === pickIds.length, part = k > 0 && !all;
+    const info = one ? `${l.n} 首` : `${l.n} 首${k ? ` · 已含 ${k}` : ''}`;
+    return `<button type="button" class="pl-item" aria-pressed="${all}" data-part="${part}" data-l="${esc(l.id)}"><span>${esc(l.name)} <small>${info}</small></span><span class="ck">${all ? '✓' : part ? '–' : ''}</span></button>`;
+  }).join('');
 }
-function openPickList(id) { pickSong = id; $('#plName').value = ''; drawPickList(); openSheet($('#pickList')); }
+function openPickList(ids) { pickIds = [].concat(ids); $('#plName').value = ''; drawPickList(); openSheet($('#pickList')); }
 $('#plList').addEventListener('click', e => {
   const b = e.target.closest('[data-l]'); if (!b) return;
-  const on = toggleInList(b.dataset.l, pickSong);
-  toast(on ? `已加入「${b.querySelector('span').firstChild.textContent.trim()}」` : '已移出歌單');
+  const name = b.querySelector('span').firstChild.textContent.trim();
+  const all = b.getAttribute('aria-pressed') === 'true';
+  const n = setInList(b.dataset.l, pickIds, !all);
+  if (pickIds.length === 1) toast(all ? '已移出歌單' : `已加入「${name}」`);
+  else toast(all ? `已從「${name}」移出 ${n} 首` : `已加入「${name}」${n} 首`);
   drawPickList(); render();
 });
 $('#plNew').addEventListener('submit', e => {
   e.preventDefault();
   const name = $('#plName').value.trim(); if (!name) { $('#plName').focus(); return; }
-  createSetlist(name, pickSong); $('#plName').value = '';
-  toast(`已建立「${name}」並加入`); drawPickList(); render();
+  createSetlist(name, pickIds); $('#plName').value = '';
+  toast(`已建立「${name}」並加入 ${pickIds.length > 1 ? pickIds.length + ' 首' : ''}`.trim()); drawPickList(); render();
 });
 
 // 編輯畫面：勾選要加入哪些歌單

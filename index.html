@@ -47,12 +47,23 @@
       <option value="played">最常唱</option>
       <option value="requested">最常被點</option>
     </select>
+    <button type="button" id="btnSelect" class="selbtn" aria-pressed="false">☑ 多選</button>
   </div>
 </div>
 
 <main id="list" class="list" aria-live="polite"></main>
 
 <button id="btnAdd" class="fab" aria-label="新增歌曲"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>新增歌曲</span></button>
+
+<!-- 多選操作列 -->
+<div id="selBar" class="selbar" hidden role="toolbar" aria-label="多選操作">
+  <div class="sel-top"><b id="selCount">已選 0 首</b><button type="button" class="text-btn" id="selAll">全選</button><button type="button" class="text-btn strong" id="selDone">完成</button></div>
+  <div class="sel-acts">
+    <button type="button" class="btn primary" id="selList">＋ 加入／移出歌單</button>
+    <button type="button" class="btn" id="selStatus">熟練度</button>
+    <button type="button" class="btn danger" id="selDel">刪除</button>
+  </div>
+</div>
 
 <!-- Song editor -->
 <div id="editor" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="edTitle">
@@ -294,6 +305,15 @@
       <button type="submit" class="btn primary">＋ 新建</button>
     </form>
     <div class="btnrow end"><button type="button" class="btn" data-close>完成</button></div>
+  </div>
+</div>
+
+<!-- 多選：改熟練度 -->
+<div id="pickStatus" class="sheet center" hidden role="dialog" aria-modal="true" aria-labelledby="psTitle">
+  <div class="sheet-body small">
+    <h2 id="psTitle" class="pl-title"></h2>
+    <div class="pl-list" id="psList"></div>
+    <div class="btnrow end"><button type="button" class="btn" data-close>取消</button></div>
   </div>
 </div>
 

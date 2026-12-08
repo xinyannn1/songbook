@@ -45,10 +45,23 @@ export function toggleInList(listId, songId) {
   saveList();
   return l.items.some(x => x.id === songId);
 }
-// 新建歌單並把歌放進去（不切換目前的歌單）
+// 一次把多首歌加入（on=true）或移出（on=false）某個歌單，回傳變動的首數
+export function setInList(listId, ids, on) {
+  cur().items = list;
+  const l = store.lists.find(x => x.id === listId); if (!l) return 0;
+  const have = new Set(l.items.map(x => x.id));
+  let n = 0;
+  if (on) { for (const id of ids) if (!have.has(id)) { l.items.push({ id, done: false }); have.add(id); n++; } }
+  else { const rm = new Set(ids); n = l.items.filter(x => rm.has(x.id)).length; l.items = l.items.filter(x => !rm.has(x.id)); }
+  if (l.id === store.active) list = l.items;
+  saveList();
+  return n;
+}
+// 新建歌單並把歌放進去（不切換目前的歌單）；songId 可為單首或陣列
 export function createSetlist(name, songId) {
   cur().items = list;
-  const nl = { id: 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: String(name).slice(0, 40), items: songId ? [{ id: songId, done: false }] : [] };
+  const ids = Array.isArray(songId) ? songId : songId ? [songId] : [];
+  const nl = { id: 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: String(name).slice(0, 40), items: ids.map(id => ({ id, done: false })) };
   store.lists.push(nl);
   saveList();
   return nl.id;

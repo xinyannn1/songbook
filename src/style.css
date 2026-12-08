@@ -250,3 +250,26 @@ body.aud-mode{padding-bottom:24px}
 .aud-song .btn{flex:none}
 .aud-loading{text-align:center;color:var(--mute);padding:40px 0;list-style:none}
 #audReqT{margin:0 0 12px;font-size:18px}
+
+/* 多選 */
+.selbtn{height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 10px;font-size:15px;color:var(--ink);cursor:pointer}
+.selbtn[aria-pressed=true]{background:var(--mint);border-color:var(--mint);color:#08251d;font-weight:700}
+.song .sck{display:none}
+body.selecting .song{grid-template-columns:auto minmax(0,1fr)}
+body.selecting .song .sck{display:grid;grid-row:1/3;grid-column:1;width:26px;height:26px;border-radius:8px;border:2px solid var(--faint);place-items:center;font-size:15px;font-weight:700;color:#08251d}
+body.selecting .song .t,body.selecting .song .a{grid-column:2}
+body.selecting .song .links,body.selecting .song .acts{display:none}
+body.selecting .song[aria-checked=true]{border-color:var(--mint);background:color-mix(in srgb,var(--mint) 10%,var(--panel))}
+body.selecting .song[aria-checked=true] .sck{background:var(--mint);border-color:var(--mint)}
+body.selecting .fab{display:none}
+body.selecting .list{padding-bottom:150px}
+.selbar{position:fixed;left:0;right:0;bottom:0;z-index:7;background:var(--bg);border-top:1px solid var(--line);
+  padding:10px 16px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgb(0 0 0/.3)}
+.selbar>div{max-width:760px;margin:0 auto}
+.sel-top{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.sel-top b{flex:1;font-size:16px}
+.sel-acts{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px}
+.sel-acts .btn{justify-content:center;padding:0 8px}
+.sel-acts .danger{width:auto;height:44px;margin:0}
+.sel-acts .btn:disabled{opacity:.4}
+.pl-item[data-part=true] .ck{border-color:var(--mint);color:var(--mint)}
