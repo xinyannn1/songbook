@@ -275,3 +275,4 @@ body.selecting .list{padding-bottom:150px}
 .sel-acts .danger{width:auto;height:44px;margin:0}
 .sel-acts .btn:disabled{opacity:.4}
 .pl-item[data-part=true] .ck{border-color:var(--mint);color:var(--mint)}
+#lyFind{margin-bottom:10px}

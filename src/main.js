@@ -388,6 +388,11 @@ $('#imgInput').addEventListener('change', async e => {
   for (const f of files) { try { draft.sheets.push(await compress(f)); } catch { toast('有一張圖片讀不到'); } }
   renderThumbs();
 });
+$('#lyFind').addEventListener('click', () => {
+  const t = form.title.value.trim(); if (!t) { toast('請先填歌名'); form.title.focus(); return; }
+  const q = `${t} ${form.artist.value.trim()} 歌詞`.replace(/\s+/g, ' ');
+  window.open('https://www.google.com/search?q=' + encodeURIComponent(q), '_blank', 'noopener');
+});
 $('#edStage').addEventListener('click', async () => { const s = await saveForm(); if (s) openStage(s.id, inSetlist(s.id)); });
 // 歌曲卡片「＋ 歌單」：選擇加入哪個歌單，或新建歌單
 // 多選時 pickIds 為多首：全部都在 → ✓（點了整批移出）；部分在 → –（點了補齊）
