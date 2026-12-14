@@ -552,11 +552,11 @@ $('#btnDelete').addEventListener('click', async () => {
 function applyTheme(t) {
   const sys = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   document.documentElement.dataset.theme = t === 'auto' ? sys : t;
-  document.querySelector('meta[name=theme-color]').content = document.documentElement.dataset.theme === 'light' ? '#f1ede8' : '#2a2827';
+  document.querySelector('meta[name=theme-color]').content = document.documentElement.dataset.theme === 'light' ? '#f4f4f4' : '#0e0e0e';
   $('#themeSeg').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.v === t));
 }
-// 改版為莫蘭迪淺色預設：舊版存的外觀設定重設一次
-try { if (!localStorage.getItem('sb.morandi')) { localStorage.removeItem('sb.theme'); localStorage.setItem('sb.morandi', '1'); } } catch {}
+// 改版為黑白灰配色、淺色預設：舊版存的外觀設定重設一次
+try { if (!localStorage.getItem('sb.mono')) { localStorage.removeItem('sb.theme'); localStorage.setItem('sb.mono', '1'); } } catch {}
 let theme = (() => { try { return localStorage.getItem('sb.theme'); } catch { return null; } })() || 'light';
 applyTheme(theme);
 matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => theme === 'auto' && applyTheme('auto'));

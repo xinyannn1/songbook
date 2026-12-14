@@ -2,25 +2,25 @@
 VOICE: 私人的 KTV 點歌本，夜晚、溫暖、好上手。
 IDEA: KTV 包廂裡的點歌單，一列一首，狀態像霓虹小燈。
 PICTURE: 歌曲清單本身就是畫面，搜尋列在最上方。
-COLOUR and TYPE: 莫蘭迪色系（灰米底、乾燥玫瑰主色、灰綠輔色），預設淺色；系統中文黑體。
+COLOUR and TYPE: 黑白灰（呼應 J-Tour 品牌與哥吉拉），預設淺色；系統中文黑體。
 LAYOUT: 單欄，手機優先，最寬 760px；編輯畫面為全螢幕底部面板。
 */
 :root{
   color-scheme:light;
-  --bg:#f1ede8;--panel:#faf8f5;--panel2:#e9e3dc;--line:#d9d1c8;
-  --ink:#3d3a37;--mute:#6e6862;--faint:#857c74;
-  --accent:#9c6866;--accent-ink:#fff;--mint:#5f7a6a;--mint-ink:#fff;
-  --danger:#9a4f4c;--danger-fill:#a5524f;
-  --s-want:#5d7690;--s-prac:#8a6f35;--s-done:#5f7a6a;--s-ktv:#9c6866;
+  --bg:#f4f4f4;--panel:#ffffff;--panel2:#ebebeb;--line:#d4d4d4;
+  --ink:#111111;--mute:#505050;--faint:#727272;
+  --accent:#1a1a1a;--accent-ink:#ffffff;--mint:#3d3d3d;--mint-ink:#ffffff;
+  --danger:#b3261e;--danger-fill:#b3261e;
+  --s-want:#a3a3a3;--s-prac:#6e6e6e;--s-done:#3d3d3d;--s-ktv:#111111;
   --r:16px;
 }
 :root[data-theme=dark]{
   color-scheme:dark;
-  --bg:#2a2827;--panel:#34312f;--panel2:#3e3a37;--line:#4d4844;
-  --ink:#ece6df;--mute:#bdb4aa;--faint:#968d84;
-  --accent:#d1a19c;--accent-ink:#2a2120;--mint:#a3b8a5;--mint-ink:#1f2a22;
-  --danger:#d99490;--danger-fill:#b5645f;
-  --s-want:#a5b6c7;--s-prac:#d6bf8f;--s-done:#a3b8a5;--s-ktv:#d1a19c;
+  --bg:#0e0e0e;--panel:#1a1a1a;--panel2:#262626;--line:#363636;
+  --ink:#f2f2f2;--mute:#b3b3b3;--faint:#8c8c8c;
+  --accent:#f2f2f2;--accent-ink:#111111;--mint:#cfcfcf;--mint-ink:#111111;
+  --danger:#ff8a80;--danger-fill:#c62828;
+  --s-want:#5e5e5e;--s-prac:#8f8f8f;--s-done:#c4c4c4;--s-ktv:#ffffff;
 }
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
@@ -39,7 +39,8 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .brand{display:flex;align-items:center;gap:12px}
 .logo{width:42px;height:42px;stroke:none;flex:none}
 h1{margin:0;font-size:24px;line-height:1.1;letter-spacing:.02em}
-.sub{margin:2px 0 0;color:var(--mute);font-size:13px}
+.tagline{margin:3px 0 0;font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--ink)}
+.sub{margin:1px 0 0;color:var(--mute);font-size:12px}
 .icon-btn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center}
 
 .searchbar{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 16px 8px;

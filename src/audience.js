@@ -29,7 +29,7 @@ export async function startAudience(uid) {
   };
   const frame = () => {
     root.innerHTML = `<header class="aud-head">
-        <h1>${esc(book.name || '我的歌本')}</h1>
+        <h1>${esc(book.name || '歌集啦')}</h1>
         <p id="audState" class="aud-state"></p>
         <div class="aud-links">${(book.links || []).filter(l => safeUrl(l.url)).map(l => `<a class="btn" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener">${esc(l.type)}</a>`).join('')}</div>
       </header>

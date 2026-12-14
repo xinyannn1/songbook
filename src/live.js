@@ -103,7 +103,7 @@ async function publish() {
   if (!songs.length) { $('#pubMsg').textContent = '沒有可以公開的歌。取消勾選「不公開想學的歌」再試試。'; return; }
   $('#pubBtn').disabled = true; $('#pubMsg').textContent = '發布中…';
   try {
-    const url = await cloud.publish({ name: profile.name || '我的歌本', links: (profile.links || []).filter(l => /^https?:\/\//.test(l.url)), songs, open: book ? !!book.open : true });
+    const url = await cloud.publish({ name: profile.name || '歌集啦', links: (profile.links || []).filter(l => /^https?:\/\//.test(l.url)), songs, open: book ? !!book.open : true });
     book = { ...(book || {}), open: book ? !!book.open : true, songs };
     ls.set('sb.pubUrl', url);
     $('#pubMsg').textContent = `已發布 ${songs.length} 首。觀眾掃「觀眾 QR」裡的「點歌」就能看到。`;
