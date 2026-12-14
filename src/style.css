@@ -2,26 +2,25 @@
 VOICE: 私人的 KTV 點歌本，夜晚、溫暖、好上手。
 IDEA: KTV 包廂裡的點歌單，一列一首，狀態像霓虹小燈。
 PICTURE: 歌曲清單本身就是畫面，搜尋列在最上方。
-COLOUR and TYPE: 黑白灰為底（呼應 J-Tour 品牌與哥吉拉），強調色用 J-Tour 團員色環的低彩度藍、古銅、灰綠、紫、粉；預設淺色；系統中文黑體。
+COLOUR and TYPE: 黑白灰為底（呼應 J-Tour 品牌與哥吉拉），強調色直接用 J-Tour 團員色環原色（藍、古銅、灰綠、紫、卡其、粉）；預設淺色；系統中文黑體。
 LAYOUT: 單欄，手機優先，最寬 760px；編輯畫面為全螢幕底部面板。
 */
 :root{
   color-scheme:light;
   --bg:#f4f4f4;--panel:#ffffff;--panel2:#ebebeb;--line:#d4d4d4;
   --ink:#111111;--mute:#505050;--faint:#727272;
-  --accent:#1a1a1a;--accent-ink:#ffffff;--mint:#5a6a53;--mint-ink:#ffffff;
-  --danger:#9b5a55;--danger-fill:#9b5a55;
-  /* 強調色取自 J-Tour 團員色環：藍、古銅、灰綠、薰衣草紫（淺色模式加深以利閱讀） */
-  --s-want:#5d6c85;--s-prac:#7a6345;--s-done:#5a6a53;--s-ktv:#6a5d85;
+  --accent:#1a1a1a;--accent-ink:#ffffff;--mint:#83937b;--mint-ink:#111111;--mint-text:#56664f;
+  /* 強調色直接用 J-Tour 團員色環原色 */
+  --c-blue:#8d9cb3;--c-bronze:#a38c6e;--c-green:#83937b;--c-purple:#8c80a5;--c-khaki:#d2caa7;--c-pink:#b5a09c;
+  --danger:#b5a09c;--danger-fill:#b5a09c;
+  --s-want:#8d9cb3;--s-prac:#a38c6e;--s-done:#83937b;--s-ktv:#8c80a5;
   --r:16px;
 }
 :root[data-theme=dark]{
   color-scheme:dark;
   --bg:#0e0e0e;--panel:#1a1a1a;--panel2:#262626;--line:#363636;
   --ink:#f2f2f2;--mute:#b3b3b3;--faint:#8c8c8c;
-  --accent:#f2f2f2;--accent-ink:#111111;--mint:#a3b394;--mint-ink:#111111;
-  --danger:#d4a5a0;--danger-fill:#9b5a55;
-  --s-want:#8d9cb3;--s-prac:#c2a984;--s-done:#a3b394;--s-ktv:#b0a5c8;
+  --accent:#f2f2f2;--accent-ink:#111111;--mint:#83937b;--mint-ink:#111111;--mint-text:#a3b394;
 }
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
@@ -70,7 +69,7 @@ select{height:40px;border-radius:10px;border:1px solid var(--line);background:va
 .song .a{color:var(--mute);font-size:14px}
 .meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .pill{font-size:12px;line-height:1;padding:6px 8px;border-radius:999px;background:var(--panel2);color:var(--mute);white-space:nowrap}
-.pill.st{color:var(--sc);background:color-mix(in srgb,var(--sc) 16%,transparent);font-weight:700}
+.pill.st{color:#111;background:var(--sc);font-weight:700}
 .pill.key{color:var(--ink);background:none;border:1px solid var(--line);font-variant-numeric:tabular-nums}
 .links{display:flex;gap:6px;grid-row:1/3;grid-column:2}
 .lk{width:52px;height:52px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:var(--panel2);color:var(--ink);text-decoration:none;font-size:12px;font-weight:700;line-height:1;text-align:center}
@@ -114,7 +113,7 @@ mark{background:color-mix(in srgb,var(--accent) 35%,transparent);color:inherit;b
 @media(max-width:420px){.row3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.row3 .fld:last-child{grid-column:1/-1}}
 .hint{margin:-4px 0 10px;color:var(--faint);font-size:13px;min-height:0;overflow-wrap:anywhere}
 .hint:empty{display:none}
-.hint.ok{color:var(--mint)}
+.hint.ok{color:var(--mint-text)}
 .tagbox{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:6px 8px;min-height:46px}
 .tagbox:focus-within{border-color:var(--accent)}
 .tagbox input{flex:1 1 140px;border:0;background:none;outline:none;height:32px;font-size:16px;padding:0 4px}
@@ -122,7 +121,8 @@ mark{background:color-mix(in srgb,var(--accent) 35%,transparent);color:inherit;b
 .tag button{width:26px;height:26px;border:0;background:none;color:var(--mute);border-radius:50%;font-size:16px;line-height:1}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
 .seg button{height:46px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--mute);font-size:15px;padding:0 4px}
-.seg button[aria-checked=true]{border-color:var(--sc,var(--accent));color:var(--sc,var(--accent));background:color-mix(in srgb,var(--sc,var(--accent)) 14%,transparent);font-weight:700}
+.seg button[aria-checked=true]{border-color:var(--sc,var(--accent));color:var(--accent-ink);background:var(--accent);font-weight:700}
+.seg button[style*=--sc][aria-checked=true]{color:#111;background:var(--sc)}
 .keyrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 .stepper{display:flex;align-items:center;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
 .stepper button{width:52px;height:48px;border:0;background:none;font-size:24px;color:var(--accent)}
@@ -130,8 +130,8 @@ mark{background:color-mix(in srgb,var(--accent) 35%,transparent);color:inherit;b
 .btnrow{display:flex;flex-wrap:wrap;gap:8px}
 .btnrow.end{justify-content:flex-end;margin-top:16px}
 .btn{height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel);display:inline-flex;align-items:center;font-size:15px;cursor:pointer}
-.danger{width:100%;height:48px;margin-top:16px;border-radius:12px;border:1px solid color-mix(in srgb,var(--danger) 50%,transparent);background:none;color:var(--danger);font-size:16px}
-.danger-fill{background:var(--danger-fill);border-color:var(--danger-fill);color:#fff}
+.danger{width:100%;height:48px;margin-top:16px;border-radius:12px;border:1px solid color-mix(in srgb,var(--danger) 50%,transparent);background:none;color:var(--ink);font-size:16px}
+.danger-fill{background:var(--danger-fill);border-color:var(--danger-fill);color:#111}
 #cfMsg{margin:0;font-size:17px}
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translate(-50%,20px);z-index:40;
   background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;opacity:0;pointer-events:none;transition:.2s;max-width:calc(100% - 32px)}
@@ -144,7 +144,7 @@ mark{background:color-mix(in srgb,var(--accent) 35%,transparent);color:inherit;b
 .badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:700;line-height:20px;text-align:center}
 .acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .act{height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);font-size:14px;color:var(--ink)}
-.act[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
+.act[aria-pressed=true]{border-color:var(--mint);color:var(--mint-text);font-weight:700}
 .ed-actions{padding:4px 0 8px;align-items:center}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
 .btn:disabled{opacity:.4}
@@ -167,7 +167,7 @@ textarea.mono,.ch-row,.ch-lyr.mono{font-family:ui-monospace,"SF Mono",Menlo,Cons
 .pl-list{display:grid;gap:8px;margin-bottom:12px;max-height:50vh;overflow-y:auto}
 .pl-item{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:16px;text-align:left}
 .pl-item small{color:var(--faint);font-size:13px}
-.pl-item[aria-pressed=true]{border-color:var(--mint);color:var(--mint);font-weight:700}
+.pl-item[aria-pressed=true]{border-color:var(--mint);color:var(--mint-text);font-weight:700}
 .pl-item .ck{flex:none;width:24px;height:24px;border-radius:7px;border:2px solid var(--line);display:grid;place-items:center;font-size:14px}
 .pl-item[aria-pressed=true] .ck{background:var(--mint);border-color:var(--mint);color:var(--mint-ink)}
 .sl-sum{color:var(--mute);margin:4px 0 10px;font-size:15px}
@@ -243,7 +243,7 @@ body.aud-mode>header.top,body.aud-mode>.searchbar,body.aud-mode>#list,body.aud-m
 body.aud-mode{padding-bottom:24px}
 .aud{max-width:760px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 16px 16px}
 .aud-head h1{font-size:clamp(28px,7vw,40px)}
-.aud-state{color:var(--mint);margin:6px 0 10px;font-size:15px}
+.aud-state{color:var(--mint-text);margin:6px 0 10px;font-size:15px}
 .aud-state.closed{color:var(--mute)}
 .aud-links{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 .aud-links a{text-decoration:none;color:var(--ink)}
@@ -263,7 +263,7 @@ body.selecting .song{grid-template-columns:auto minmax(0,1fr)}
 body.selecting .song .sck{display:grid;grid-row:1/3;grid-column:1;width:26px;height:26px;border-radius:8px;border:2px solid var(--faint);place-items:center;font-size:15px;font-weight:700;color:var(--mint-ink)}
 body.selecting .song .t,body.selecting .song .a{grid-column:2}
 body.selecting .song .links,body.selecting .song .acts{display:none}
-body.selecting .song[aria-checked=true]{border-color:var(--mint);background:color-mix(in srgb,var(--mint) 10%,var(--panel))}
+body.selecting .song[aria-checked=true]{border-color:var(--mint);background:color-mix(in srgb,var(--mint) 18%,var(--panel))}
 body.selecting .song[aria-checked=true] .sck{background:var(--mint);border-color:var(--mint)}
 body.selecting .fab{display:none}
 body.selecting .list{padding-bottom:150px}
@@ -276,5 +276,5 @@ body.selecting .list{padding-bottom:150px}
 .sel-acts .btn{justify-content:center;padding:0 8px}
 .sel-acts .danger{width:auto;height:44px;margin:0}
 .sel-acts .btn:disabled{opacity:.4}
-.pl-item[data-part=true] .ck{border-color:var(--mint);color:var(--mint)}
+.pl-item[data-part=true] .ck{border-color:var(--mint);color:var(--mint-text)}
 #lyFind{margin-bottom:10px}
