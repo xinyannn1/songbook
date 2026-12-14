@@ -71,10 +71,10 @@ select{height:40px;border-radius:10px;border:1px solid var(--line);background:va
 .pill.st{color:var(--sc);background:color-mix(in srgb,var(--sc) 16%,transparent);font-weight:700}
 .pill.key{color:var(--ink);background:none;border:1px solid var(--line);font-variant-numeric:tabular-nums}
 .links{display:flex;gap:6px;grid-row:1/3;grid-column:2}
-.lk{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--panel2);color:var(--ink);text-decoration:none;font-size:11px;line-height:1.1;text-align:center}
+.lk{width:52px;height:52px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:var(--panel2);color:var(--ink);text-decoration:none;font-size:12px;font-weight:700;line-height:1;text-align:center}
 .lk.mv{background:var(--accent);color:var(--accent-ink)}
 .lk svg{width:18px;height:18px}
-.lk.off{opacity:.28;pointer-events:none}
+.lk.find{background:none;border:1px dashed var(--line);color:var(--faint);font-weight:400}
 mark{background:color-mix(in srgb,var(--accent) 35%,transparent);color:inherit;border-radius:3px}
 .snip{grid-column:1/-1;color:var(--faint);font-size:13px;margin-top:2px;overflow-wrap:anywhere}
 .empty{text-align:center;color:var(--mute);padding:48px 16px}

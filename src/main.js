@@ -2,7 +2,7 @@ import './style.css';
 import * as db from './db.js';
 import { indexSong, parseQuery, matchSong } from './search.js';
 import { isYouTube, fetchInfo, guessSong } from './yt.js';
-import { ARTISTS, TITLE_AKA, PACK2, PACK3 } from './presets.js';
+import { ARTISTS, TITLE_AKA, PACK2, PACK3, KARAOKE } from './presets.js';
 import { KEYS, transposeKey } from './chords.js';
 import { initBusker, inSetlist, toggleSetlist, openStage, fmtDur, parseDur, reloadBusker, remapSetlist, setlistName, allSetlists, inList, toggleInList, createSetlist, setInList } from './busker.js';
 import { initSync, metaChanged } from './sync.js';
@@ -167,6 +167,9 @@ function filtered() {
 const ICON_PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/></svg>';
 const ICON_MIC = '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>';
 
+// 伴奏連結：使用者自己填的優先，沒填就用預載的伴奏影片
+const karaokeOf = s => s.karaoke || (KARAOKE[s.title + '|' + s.artist] ? 'https://www.youtube.com/watch?v=' + KARAOKE[s.title + '|' + s.artist] : '');
+const ytSearch = (s, extra) => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(`${s.title} ${s.artist || ''} ${extra}`.replace(/\s+/g, ' ').trim());
 let lastRows = [];
 function render() {
   renderFilters();
@@ -192,8 +195,8 @@ function render() {
       <span class="sck" aria-hidden="true">${on ? '✓' : ''}</span>
       <div class="t">${hl(s.title, terms)}</div>
       <div class="links">
-        <a class="lk mv ${s.mv ? '' : 'off'}" href="${esc(s.mv)}" target="_blank" rel="noopener" aria-label="原曲 MV">${ICON_PLAY}</a>
-        <a class="lk ${s.karaoke ? '' : 'off'}" href="${esc(s.karaoke)}" target="_blank" rel="noopener" aria-label="伴奏">${ICON_MIC}</a>
+        <a class="lk mv ${s.mv ? '' : 'find'}" href="${esc(s.mv || ytSearch(s, ''))}" target="_blank" rel="noopener" title="${s.mv ? '原曲 MV' : '還沒有連結，點了會搜尋 YouTube'}">${ICON_PLAY}<span>原曲</span></a>
+        ${(() => { const k = karaokeOf(s); return `<a class="lk ${k ? '' : 'find'}" href="${esc(k || ytSearch(s, s.lang === '日文' ? 'カラオケ' : '伴奏'))}" target="_blank" rel="noopener" title="${k ? '伴奏' : '還沒有連結，點了會搜尋 YouTube 伴奏版'}">`; })()}${ICON_MIC}<span>伴奏</span></a>
       </div>
       <div class="a">${hl(s.artist || '未填歌手', terms)}${terms.length && s.aka ? `<span class="aka">${hl(s.aka, terms)}</span>` : ''}</div>
       <div class="meta">
@@ -210,7 +213,6 @@ function render() {
       </div>
       <div class="acts">
         <button type="button" class="act" data-act="stage">▶ 演出</button>
-        ${s.lyrics ? '' : '<button type="button" class="act" data-act="lyrics">🔍 找歌詞</button>'}
         ${(() => { const n = allSetlists().filter(l => inList(l.id, s.id)).length; return `<button type="button" class="act" data-act="setlist" aria-pressed="${n > 0}">${n ? `✓ 在 ${n} 個歌單` : '＋ 歌單'}</button>`; })()}
       </div>
       ${sn ? `<div class="snip">歌詞：${hl(sn, [lyricHit])}</div>` : ''}
@@ -252,7 +254,6 @@ $('#list').addEventListener('click', e => {
   const act = e.target.closest('[data-act]');
   if (act) {
     const id = act.closest('.song').dataset.id;
-    if (act.dataset.act === 'lyrics') { const s = songs.find(x => x.id === id); if (s) findLyrics(s.title, s.artist); return; }
     if (act.dataset.act === 'stage') openStage(id, inSetlist(id));
     else openPickList(id);
     return;
@@ -350,6 +351,7 @@ function openEditor(song) {
   draft = song ? { ...song, tags: [...(song.tags || [])], sheets: [...(song.sheets || [])] } : { tags: [], sheets: [], status: 'want', key: 0, lang: '', mv: '', karaoke: '' };
   $('#edTitle').textContent = song ? '編輯歌曲' : '新增歌曲';
   for (const f of ['mv', 'karaoke', 'title', 'artist', 'aka', 'lang', 'genre', 'high', 'low', 'passaggio', 'notes', 'lyrics', 'origKey', 'chords']) form[f].value = draft[f] || '';
+  if (song && !form.karaoke.value) form.karaoke.value = karaokeOf(song);
   form.capo.value = draft.capo || ''; form.bpm.value = draft.bpm || ''; form.duration.value = draft.duration ? fmtDur(draft.duration) : '';
   $('#edActions').hidden = !song;
   if (song) {
