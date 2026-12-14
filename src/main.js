@@ -210,6 +210,7 @@ function render() {
       </div>
       <div class="acts">
         <button type="button" class="act" data-act="stage">▶ 演出</button>
+        ${s.lyrics ? '' : '<button type="button" class="act" data-act="lyrics">🔍 找歌詞</button>'}
         ${(() => { const n = allSetlists().filter(l => inList(l.id, s.id)).length; return `<button type="button" class="act" data-act="setlist" aria-pressed="${n > 0}">${n ? `✓ 在 ${n} 個歌單` : '＋ 歌單'}</button>`; })()}
       </div>
       ${sn ? `<div class="snip">歌詞：${hl(sn, [lyricHit])}</div>` : ''}
@@ -251,6 +252,7 @@ $('#list').addEventListener('click', e => {
   const act = e.target.closest('[data-act]');
   if (act) {
     const id = act.closest('.song').dataset.id;
+    if (act.dataset.act === 'lyrics') { const s = songs.find(x => x.id === id); if (s) findLyrics(s.title, s.artist); return; }
     if (act.dataset.act === 'stage') openStage(id, inSetlist(id));
     else openPickList(id);
     return;
@@ -390,9 +392,12 @@ $('#imgInput').addEventListener('change', async e => {
 });
 $('#lyFind').addEventListener('click', () => {
   const t = form.title.value.trim(); if (!t) { toast('請先填歌名'); form.title.focus(); return; }
-  const q = `${t} ${form.artist.value.trim()} 歌詞`.replace(/\s+/g, ' ');
-  window.open('https://www.google.com/search?q=' + encodeURIComponent(q), '_blank', 'noopener');
+  findLyrics(t, form.artist.value.trim());
 });
+function findLyrics(title, artist) {
+  const q = `${title} ${artist || ''} 歌詞`.replace(/\s+/g, ' ').trim();
+  window.open('https://www.google.com/search?q=' + encodeURIComponent(q), '_blank', 'noopener');
+}
 $('#edStage').addEventListener('click', async () => { const s = await saveForm(); if (s) openStage(s.id, inSetlist(s.id)); });
 // 歌曲卡片「＋ 歌單」：選擇加入哪個歌單，或新建歌單
 // 多選時 pickIds 為多首：全部都在 → ✓（點了整批移出）；部分在 → –（點了補齊）

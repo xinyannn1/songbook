@@ -140,7 +140,7 @@ mark{background:color-mix(in srgb,var(--accent) 35%,transparent);color:inherit;b
 .hbtns{display:flex;gap:8px}
 .icon-btn{position:relative}
 .badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:700;line-height:20px;text-align:center}
-.acts{grid-column:1/-1;display:flex;gap:8px;margin-top:6px}
+.acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .act{height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);font-size:14px;color:var(--ink)}
 .act[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
 .ed-actions{padding:4px 0 8px;align-items:center}
