@@ -2,25 +2,26 @@
 VOICE: 私人的 KTV 點歌本，夜晚、溫暖、好上手。
 IDEA: KTV 包廂裡的點歌單，一列一首，狀態像霓虹小燈。
 PICTURE: 歌曲清單本身就是畫面，搜尋列在最上方。
-COLOUR and TYPE: 黑白灰（呼應 J-Tour 品牌與哥吉拉），預設淺色；系統中文黑體。
+COLOUR and TYPE: 黑白灰為底（呼應 J-Tour 品牌與哥吉拉），強調色用 J-Tour 團員色環的低彩度藍、古銅、灰綠、紫、粉；預設淺色；系統中文黑體。
 LAYOUT: 單欄，手機優先，最寬 760px；編輯畫面為全螢幕底部面板。
 */
 :root{
   color-scheme:light;
   --bg:#f4f4f4;--panel:#ffffff;--panel2:#ebebeb;--line:#d4d4d4;
   --ink:#111111;--mute:#505050;--faint:#727272;
-  --accent:#1a1a1a;--accent-ink:#ffffff;--mint:#3d3d3d;--mint-ink:#ffffff;
-  --danger:#b3261e;--danger-fill:#b3261e;
-  --s-want:#a3a3a3;--s-prac:#6e6e6e;--s-done:#3d3d3d;--s-ktv:#111111;
+  --accent:#1a1a1a;--accent-ink:#ffffff;--mint:#5a6a53;--mint-ink:#ffffff;
+  --danger:#9b5a55;--danger-fill:#9b5a55;
+  /* 強調色取自 J-Tour 團員色環：藍、古銅、灰綠、薰衣草紫（淺色模式加深以利閱讀） */
+  --s-want:#5d6c85;--s-prac:#7a6345;--s-done:#5a6a53;--s-ktv:#6a5d85;
   --r:16px;
 }
 :root[data-theme=dark]{
   color-scheme:dark;
   --bg:#0e0e0e;--panel:#1a1a1a;--panel2:#262626;--line:#363636;
   --ink:#f2f2f2;--mute:#b3b3b3;--faint:#8c8c8c;
-  --accent:#f2f2f2;--accent-ink:#111111;--mint:#cfcfcf;--mint-ink:#111111;
-  --danger:#ff8a80;--danger-fill:#c62828;
-  --s-want:#5e5e5e;--s-prac:#8f8f8f;--s-done:#c4c4c4;--s-ktv:#ffffff;
+  --accent:#f2f2f2;--accent-ink:#111111;--mint:#a3b394;--mint-ink:#111111;
+  --danger:#d4a5a0;--danger-fill:#9b5a55;
+  --s-want:#8d9cb3;--s-prac:#c2a984;--s-done:#a3b394;--s-ktv:#b0a5c8;
 }
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
